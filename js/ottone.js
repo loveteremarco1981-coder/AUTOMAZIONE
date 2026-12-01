@@ -30,7 +30,7 @@ function renderOttone(m) {
   m = m || MODEL || {};
   const t = termo(m);
   const scene = (typeof getScenes === 'function' ? getScenes() : (CONFIG.SCENES || DEFAULT_SCENES)).slice(0, 4);
-  const su = getShuttersUp(), rec = lastShutter(null);
+  const su = tapparelleSu(), rec = lastShutter(null);
   const w = _wx || m.weather || {};
   const num = (v, dec) => v === null || v === undefined || isNaN(Number(v)) ? '—' : (dec ? String(Math.round(Number(v) * 10) / 10).replace('.', ',') : String(Math.round(Number(v))));
 
@@ -63,9 +63,9 @@ function renderOttone(m) {
     <div class="ot-sez"><span>Comandi rapidi</span><button type="button" class="ot-link" data-vai="scene">Modifica</button></div>
     <div class="ot-quick">
       ${scene.map(tassello).join('')}
-      <button type="button" class="ot-tile ot-tall${su ? ' on' : ''}" data-tapparelle aria-pressed="${su}" aria-label="Tapparelle: ${su ? 'abbassa' : 'alza'}">
-        <span class="ot-ico">${svg(su ? 'up' : 'down')}</span>
-        <span class="ot-lab">${rec ? (su ? 'Aperte' : 'Chiuse') : 'Tapparelle'}</span>
+      <button type="button" class="ot-tile ot-tall" data-tapparelle aria-label="Tapparelle ${su ? 'aperte' : 'chiuse'}: tocca per ${su ? 'abbassarle' : 'alzarle'}" title="${esc(shutterText(rec))}">
+        <span class="ot-ico">${svg(su ? 'down' : 'up')}</span>
+        <span class="ot-lab">${su ? 'Abbassa' : 'Alza'}</span>
       </button>
     </div>
 

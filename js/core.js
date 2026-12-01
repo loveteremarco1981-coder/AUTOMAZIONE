@@ -42,6 +42,14 @@ function avClass(name) {
 }
 
 const getShuttersUp = () => { try { return localStorage.getItem('ui_shutters_up') === '1'; } catch (_) { return false; } };
+// Stato delle tapparelle secondo l'ULTIMO comando inviato da chiunque (app, altri telefoni, orari
+// automatici dello script). Prima valeva solo l'ultimo tocco su questo telefono, e dopo una
+// chiusura automatica il pulsante proponeva l'azione sbagliata.
+function tapparelleSu() {
+  const rec = typeof lastShutter === 'function' ? lastShutter(null) : null;
+  if (rec && rec.dir) return rec.dir !== 'down';
+  return getShuttersUp();
+}
 const setShuttersUp = v => { try { localStorage.setItem('ui_shutters_up', v ? '1' : '0'); } catch (_) {} };
 
 /* ---- Chiave di accesso (una sola, uguale per tutti; si chiede una volta per dispositivo) ---- */
@@ -95,7 +103,10 @@ function backendShutter() {
   if (!sh || !sh.since) return null;
   const ts = Number(sh.since);
   if (!ts) return null;
-  const dir = sh.state === 'PIANTE' ? 'piante' : 'down';
+  const st = String(sh.state || '').toUpperCase();
+  if (!st) return null;
+  // DOWN = chiuse (anche dagli orari automatici), PIANTE = aperte per le piante, il resto (UP/OPEN…) = aperte
+  const dir = /PIANT/.test(st) ? 'piante' : /DOWN|CHIUS|ABBASS|CLOSE/.test(st) ? 'down' : 'up';
   return { dir, ts, auto: true };
 }
 function lastShutter(label) {

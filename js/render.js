@@ -141,7 +141,7 @@ function renderFavorites(m) {
 
   (CONFIG.FAVORITES || []).forEach(f => {
     let isOn = false;
-    if (f.id === 'tapparelle')      isOn = getShuttersUp();
+    if (f.id === 'tapparelle')      isOn = tapparelleSu();
     else if (f.id === 'vacanza')    isOn = !!m.vacanza;
     else if (f.id === 'override')   isOn = !!m.override;
     else if (f.stateKey)            isOn = !!m[f.stateKey];
