@@ -405,7 +405,7 @@ function openTermostatoSheet(m) {
       <div class="fld"><span>al (compreso)</span>
         <div class="fld-row"><select id="tm-a-g" aria-label="Giorno di fine">${giorni(aG)}</select><select id="tm-a-m" aria-label="Mese di fine">${mesi(aM)}</select></div>
       </div>
-      <p class="fld-hint">Il resto dell’anno è primavera-estate: niente programma, e a casa vuota termostati spenti.</p>
+      <p class="fld-hint tm-estate"><b>Primavera-estate: <span id="tm-estate-date"></span></b> (si aggiorna da solo quando cambi le date sopra): niente programma, e a casa vuota termostati spenti.</p>
     </div>
     <p class="sheet-error" id="tm-err" role="alert"></p>
     <div class="sheet-actions">
@@ -423,6 +423,17 @@ function openTermostatoSheet(m) {
     const on = b.dataset.s === c.stagione; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on));
   });
   drawSeg();
+  // Primavera-estate = il resto dell'anno: dal giorno dopo la fine dell'autunno-inverno al giorno prima dell'inizio
+  const estateTxt = () => {
+    // anno normale (2025); solo se scegli il 29 febbraio si usa un anno bisestile
+    const g = (gs, ms) => { const m = Number($w(ms).value), d = Number($w(gs).value); return new Date(m === 2 && d === 29 ? 2024 : 2025, m - 1, d); };
+    const da = g('#tm-a-g', '#tm-a-m'); da.setDate(da.getDate() + 1);
+    const a = g('#tm-da-g', '#tm-da-m'); a.setDate(a.getDate() - 1);
+    const t = d => `${d.getDate()} ${MESI[d.getMonth()]}`;
+    $w('#tm-estate-date').textContent = `dal ${t(da)} al ${t(a)}`;
+  };
+  ['#tm-da-g', '#tm-da-m', '#tm-a-g', '#tm-a-m'].forEach(id => $w(id).addEventListener('change', estateTxt));
+  estateTxt();
   wrap.querySelector('.tm-seg').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; c.stagione = b.dataset.s; drawSeg(); });
 
   const pad = n => String(n).padStart(2, '0');
