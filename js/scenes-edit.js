@@ -47,7 +47,7 @@ function syncSharedScenes(m) {
   const now = Array.isArray(m.scenes) && m.scenes.length ? JSON.stringify(m.scenes) : '';
   if (before === now) return;
   try { if (now) localStorage.setItem('ui_scenes', now); else localStorage.removeItem('ui_scenes'); } catch (_) {}
-  renderScenes(true);
+  renderScenes(true);        // la Home (renderOttone) viene ridisegnata subito dopo da renderModel
 }
 async function saveScenes(list) {
   const json = JSON.stringify(list);
@@ -58,6 +58,7 @@ async function saveScenes(list) {
   }
   try { localStorage.setItem('ui_scenes', json); } catch (_) {}
   renderScenes(true);
+  if (typeof renderOttone === 'function' && MODEL) renderOttone(MODEL);      // i tasselli in Home seguono subito
   return true;
 }
 async function resetScenes() {
@@ -67,6 +68,7 @@ async function resetScenes() {
   }
   try { localStorage.removeItem('ui_scenes'); } catch (_) {}
   renderScenes(true);
+  if (typeof renderOttone === 'function' && MODEL) renderOttone(MODEL);
   return true;
 }
 const actionLabel = ev => (ACTIONS.find(a => a.id === ev) || {}).label || ev;

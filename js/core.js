@@ -107,7 +107,17 @@ function backendShutter() {
   if (!st) return null;
   // DOWN = chiuse (anche dagli orari automatici), PIANTE = aperte per le piante, il resto (UP/OPEN…) = aperte
   const dir = /PIANT/.test(st) ? 'piante' : /DOWN|CHIUS|ABBASS|CLOSE/.test(st) ? 'down' : 'up';
-  return { dir, ts, auto: true };
+  return { dir, ts, auto: shutterAuto(ts, dir) };
+}
+// Lo script segna allo stesso modo i comandi automatici e quelli dati a mano da un altro telefono:
+// "automatica" si dice solo se l'ora coincide (±10 minuti) con l'orario programmato di apertura o chiusura.
+function shutterAuto(ts, dir) {
+  const m = MODEL || {}, s = m.schedule || {}, nx = m.next || {};
+  const orario = dir === 'down' ? (s.close || nx.shuttersCloseTime) : (s.open || nx.shuttersOpenTime);
+  const t = /(\d{1,2}):(\d{2})/.exec(String(orario || ''));
+  if (!t) return false;
+  const d = new Date(ts), minuti = d.getHours() * 60 + d.getMinutes();
+  return Math.abs(minuti - (+t[1] * 60 + +t[2])) <= 10;
 }
 function lastShutter(label) {
   const log = getShutterLog();
@@ -155,15 +165,17 @@ async function runScene(scene, onlySteps) {
     if (!go) { toast('Annullato', 'info', 1500); return; }
   }
   toast(`${scene.label}…`);
-  const failed = [];
+  const failed = [], saltati = [];
   for (const s of (onlySteps || scene.steps)) {
     const r = await callAdmin(s.event, s.params, { noUndo: true });
     if (!r || r.ok === false) { failed.push(s); continue; }
+    if (r.result && r.result.manuale) saltati.push(s);                // gestione manuale: lo script non tocca i termostati
+    if (/^ezviz_/.test(s.event) && typeof ricordaCam === 'function') ricordaCam(s.event);
     if (s.event === 'alza_tutto')    { setShuttersUp(true);  markShutters('up'); }
     if (s.event === 'abbassa_tutto') { setShuttersUp(false); markShutters('down'); }
   }
   if (failed.length) failToast(`${scene.label}: ${failed.length} ${failed.length === 1 ? 'comando non confermato' : 'comandi non confermati'}`, () => runScene(scene, failed));
-  else iftttEsito((onlySteps || scene.steps).map(s => s.event), `${scene.label}: comandi inviati`);
+  else iftttEsito((onlySteps || scene.steps).map(s => s.event), saltati.length ? `${scene.label}: comandi inviati (termostati non toccati: gestione manuale)` : `${scene.label}: comandi inviati`);
   reloadSoon(800);
 }
 
@@ -217,6 +229,10 @@ const ICONS = {
   camera:   '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   video:    '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   chart:    '<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/>',
+  users:    '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  cloud:    '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  drop:     '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.100 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  clock:    '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   thermo:   '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
   shutter:  '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/>',
   check:    '<path d="M20 6 9 17l-5-5"/>',
@@ -434,3 +450,39 @@ async function fetchWeatherClient() {
   };
 }
 
+
+/* ---- Tapparelle: un solo punto per alzare/abbassare tutto (Home e Preferiti) ---- */
+async function toggleTapparelle(conf) {
+  conf = conf || (CONFIG.FAVORITES || []).find(f => f.id === 'tapparelle') || {};
+  const next = !tapparelleSu();                                     // l'azione opposta all'ultimo comando inviato
+  toast(next ? 'Invio il comando di apertura…' : 'Invio il comando di chiusura…');
+  const r = await callAdmin(next ? (conf.upEvent || 'alza_tutto') : (conf.downEvent || 'abbassa_tutto'), { manual: 'TRUE' });
+  if (r && r.ok !== false) {
+    setShuttersUp(next); markShutters(next ? 'up' : 'down');
+    iftttEsito([next ? 'alza_tutto' : 'abbassa_tutto'], next ? 'Apertura inviata' : 'Chiusura inviata');
+  } else if (r) failToast('IFTTT non ha confermato il comando.', () => toggleTapparelle(conf));
+  if (MODEL) { renderFavorites(MODEL); if (typeof renderOttone === 'function') renderOttone(MODEL); }
+  reloadSoon(800);
+}
+
+/* ---- Telecamere: ultimo comando dato da questo telefono ----
+   Lo script accende e spegne le telecamere secondo lo stato della casa e non registra i comandi a mano.
+   Per non far tornare i pulsanti indietro al primo aggiornamento, l'app ricorda l'ultimo comando inviato
+   da qui: vale finché la casa resta nello stesso stato (al cambio di stato decidono le automazioni). */
+const getCamLog = () => { try { return JSON.parse(localStorage.getItem('ui_cam_last') || '{}'); } catch (_) { return {}; } };
+function ricordaCam(event) {
+  const m = /^ezviz_(interne|esterne)_(on|off)$/.exec(String(event || '')); if (!m) return;
+  try {
+    const log = getCamLog();
+    log[m[1] === 'interne' ? 'int' : 'est'] = { on: m[2] === 'on', ts: Date.now(), stato: String((MODEL && MODEL.state) || '').toUpperCase() };
+    localStorage.setItem('ui_cam_last', JSON.stringify(log));
+  } catch (_) {}
+}
+// Stato da mostrare per un gruppo di telecamere: { on, manuale: ts | null }
+function camStato(key, m) {
+  const stato = String((m && m.state) || '').toUpperCase();
+  const daStato = key === 'int' ? stato.startsWith('SECURITY') : (stato.startsWith('SECURITY') || stato === 'COMFY_NIGHT');
+  const rec = getCamLog()[key];
+  if (rec && rec.stato === stato && Date.now() - rec.ts < 24 * 3600e3) return { on: !!rec.on, manuale: rec.ts };
+  return { on: daStato, manuale: null };
+}

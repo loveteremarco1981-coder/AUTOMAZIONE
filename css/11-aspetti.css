@@ -619,3 +619,7 @@ button.ot-badge:active { transform: scale(.97); }
   .people-pick .fam-time { font-size: 10.5px; }
   #view-home .fav-label { font-size: 12px; }
 }
+
+/* Il titolo della Home usa lo stesso carattere dei titoli delle altre schede */
+[data-skin="lume"] .ot-titolo { font-family: var(--tondo); }
+[data-skin="giorno"] .ot-titolo { font-family: var(--grazie); font-weight: 600; }

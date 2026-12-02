@@ -58,27 +58,27 @@ function renderCollegamenti(m) {
   };
   const ht = typeof termo === 'function' && termo(m || MODEL || {});
   metti('.dev-panel[data-group="tapparelle"]', [
-    ['orari', 'sun', 'Orari automatici'],
+    ['orari', 'clock', 'Orari automatici'],
     ['tab:home', 'home', 'Comandi rapidi in Home']
   ]);
   metti('.dev-panel[data-group="riscaldamento"]', [
     ['hist:heat', 'thermo', 'Andamento del riscaldamento'],
-    ...(ht ? [['termostati', 'moon', 'Fasce e temperature']] : []),
-    ['tab:people', 'home', 'Chi è in casa (Comfort o Ridotta)']
+    ...(ht ? [['termostati', 'clock', 'Fasce e temperature']] : []),
+    ['tab:people', 'users', 'Chi è in casa (Comfort o Ridotta)']
   ]);
   metti('.dev-panel[data-group="clima"]', [
-    ['hist:temp', 'thermo', 'Temperatura in casa'],
-    ['hist:hum', 'cloud', 'Umidità']
+    ['hist:temp', 'thermo', ht && regolaVimar(ht) ? 'Temperatura esterna' : 'Temperature'],
+    ['hist:hum', 'drop', 'Umidità esterna']
   ]);
   metti('#view-people', [
-    ['hist:pres', 'home', 'Analisi delle presenze'],
+    ['hist:pres', 'chart', 'Analisi delle presenze'],
     ['dev:riscaldamento', 'thermo', 'Riscaldamento dei piani'],
     ['log:presenze', 'bell', 'Registro: entrate e uscite']
   ]);
   metti('#view-settings', [
     ['dev:riscaldamento', 'thermo', 'Termostati in Dispositivi'],
     ['dev:tapparelle', 'shutter', 'Tapparelle in Dispositivi'],
-    ['tab:people', 'home', 'Persone']
+    ['tab:people', 'users', 'Persone']
   ]);
 }
 

@@ -15,8 +15,8 @@ function renderBanner(m) {
   const isNight = st.endsWith('NIGHT');
   const title = isSecurity ? 'Sicurezza' : (map[st] ? 'Comfort' : cap(st.toLowerCase().replace(/_/g, ' ')) || '—');
   // Stessa logica con cui l'app mostra lo stato delle telecamere nei Dispositivi
-  const estOn = isSecurity || st === 'COMFY_NIGHT';
-  const cams = isSecurity ? 'cam interne ed esterne attive' : estOn ? 'cam esterne attive' : 'cam spente';
+  const intOn = camStato('int', m).on, estOn = camStato('est', m).on;
+  const cams = intOn && estOn ? 'cam interne ed esterne attive' : estOn ? 'cam esterne attive' : intOn ? 'cam interne attive' : 'cam spente';
   const sub = map[st] ? `${isNight ? 'Notte' : 'Giorno'} · ${cams}` : '';
 
   // Prossimo evento solare (alba o tramonto) ancora da venire
@@ -147,7 +147,7 @@ function renderFavorites(m) {
     else if (f.stateKey)            isOn = !!m[f.stateKey];
 
     const isToggle = f.id === 'tapparelle' || f.kind === 'toggle';
-    const statusText = f.id === 'tapparelle' ? (lastShutter(null) ? (isOn ? 'Apertura inviata' : 'Chiusura inviata') : 'Nessun comando')
+    const statusText = f.id === 'tapparelle' ? (lastShutter(null) ? (isOn ? 'Tocca: abbassa' : 'Tocca: alza') : 'Nessun comando')
                      : f.kind === 'toggle'   ? (isOn ? 'Attivo' : 'Disattivo')
                      : f.kind === 'action'   ? 'Avvia' : '';
 
@@ -169,25 +169,23 @@ function renderFavorites(m) {
 
     const doAction = async () => {
       haptic();
-      if (f.id === 'tapparelle') {
+      // Il messaggio "attivo / disattivo" si dà solo dopo che lo script ha risposto: prima non è ancora vero
+      const interruttore = async (evento, nome) => {
         const next = !isOn;
-        toast(next ? 'Invio il comando di apertura…' : 'Invio il comando di chiusura…');
-        const r = await callAdmin(next ? (f.upEvent || 'alza_tutto') : (f.downEvent || 'abbassa_tutto'), { manual: 'TRUE' });
-        if (r && r.ok !== false) { setShuttersUp(next); markShutters(next ? 'up' : 'down'); }
-        else if (r) failToast('IFTTT non ha confermato il comando.', doAction);
-        reloadSoon(800);
-      } else if (f.id === 'vacanza') {
-        const next = !isOn; toast(next ? 'Modalità vacanza attiva' : 'Modalità vacanza disattivata');
-        await callAdmin('set_vacanza', { value: String(next) }); reloadSoon(500);
-      } else if (f.id === 'override') {
-        const next = !isOn; toast(next ? 'Override attivo' : 'Override disattivato');
-        await callAdmin('set_override', { value: String(next) }); reloadSoon(500);
-      } else if (f.kind === 'toggle' && f.toggleEvent) {
-        const next = !isOn; toast(`${f.label}: ${next ? 'attivo' : 'disattivo'}`);
-        await callAdmin(f.toggleEvent, { value: String(next) }); reloadSoon(500);
-      } else if (f.kind === 'action' && f.event) {
+        const r = await callAdmin(evento, { value: String(next) });
+        if (r && r.ok !== false) toast(`${nome} ${next ? 'attivo' : 'disattivato'}`, 'ok');
+        else if (r) toast(`${nome}: lo script non ha registrato la modifica.`, 'err', 3200);
+        reloadSoon(500);
+      };
+      if (f.id === 'tapparelle') await toggleTapparelle(f);
+      else if (f.id === 'vacanza') await interruttore('set_vacanza', 'Modalità vacanza:');
+      else if (f.id === 'override') await interruttore('set_override', 'Override:');
+      else if (f.kind === 'toggle' && f.toggleEvent) await interruttore(f.toggleEvent, f.label + ':');
+      else if (f.kind === 'action' && f.event) {
         toast(`${f.label} in corso…`);
-        await callAdmin(f.event);
+        const r = await callAdmin(f.event);
+        if (r && r.ok === false) failToast(`${f.label}: IFTTT non ha confermato il comando.`, doAction);
+        else if (r) iftttEsito([f.event], `${f.label}: comando inviato`);
       }
     };
 
@@ -373,6 +371,7 @@ function renderDevices(m) {
         toast(`${t.label} in corso…`);
         const r = await callAdmin(t.event);
         if (r && r.ok === false) failToast(`${t.label}: IFTTT non ha confermato il comando.`, () => busy(b, run));
+        else if (r && r.result && r.result.manuale) toast('Gestione manuale attiva: nessun comando ai termostati. Si spegne in Impostazioni.', 'info', 4200);
         else if (r) iftttEsito([t.event], `${t.label}: comando inviato`);
       }));
       // il clima (condizionatore) ha il suo gruppo in Dispositivi
@@ -415,13 +414,16 @@ function renderDevices(m) {
             haptic();
             const isOn = btn.dataset.state === 'on';
             toast(`${isOn ? 'Accendo' : 'Spengo'} ${g.label.toLowerCase()}…`);
-            setCamButtons(card, isOn); // aggiornamento immediato
+            setCamButtons(card, isOn, Date.now()); // aggiornamento immediato
             const result = await callAdmin(btn.dataset.ev);
             if (result && result.ok === false) {
               failToast('Comando non confermato' + (result.error ? ': ' + result.error : ''), () => btn.click());
               reloadSoon(500); // ripristina lo stato reale
             } else if (result) {
-              toast(`${g.label}: comando di ${isOn ? 'accensione' : 'spegnimento'} inviato`, 'ok');
+              ricordaCam(btn.dataset.ev);
+              updateCamStates(MODEL || {});
+              if (MODEL) renderBanner(MODEL);
+              iftttEsito([btn.dataset.ev], `${g.label}: comando di ${isOn ? 'accensione' : 'spegnimento'} inviato`);
             } else {
               updateCamStates(MODEL || {});   // annullato o non riuscito: torna allo stato reale
             }
@@ -453,8 +455,9 @@ function thermostatList(list) {
   return out;
 }
 
-function setCamButtons(card, isOn) {
-  const sub = card.querySelector('.cam-sub'); if (sub) sub.textContent = isOn ? 'Attive' : 'Spente';
+function setCamButtons(card, isOn, quando) {
+  const sub = card.querySelector('.cam-sub');
+  if (sub) sub.textContent = quando ? `${isOn ? 'Accensione' : 'Spegnimento'} inviato ${shutterWhen(quando)}` : (isOn ? 'Attive · stato della casa' : 'Spente · stato della casa');
   card.querySelectorAll('.seg-btn').forEach(b => {
     const active = b.dataset.state === 'on' ? isOn : !isOn;
     b.classList.toggle('is-active', active);
@@ -463,12 +466,7 @@ function setCamButtons(card, isOn) {
 }
 
 function updateCamStates(m) {
-  const stato = (m && m.state) ? String(m.state).toUpperCase() : '';
-  const stateMap = {
-    int: stato.startsWith('SECURITY'),
-    est: stato.startsWith('SECURITY') || stato === 'COMFY_NIGHT',
-  };
-  $$('[data-cam-key]').forEach(card => setCamButtons(card, !!stateMap[card.dataset.camKey]));
+  $$('[data-cam-key]').forEach(card => { const s = camStato(card.dataset.camKey, m); setCamButtons(card, s.on, s.manuale); });
 }
 
 /* Persone: i quattro cerchi come in Home; toccandone uno, sotto compaiono
@@ -551,10 +549,11 @@ function renderSettings(m) {
       const input = row.querySelector('input');
       input.addEventListener('change', async e => {
         const next = e.target.checked;
-        toast(`${r.label}: ${next ? 'attivo' : 'disattivo'}`);
         const res = await callAdmin(r.event, { value: String(next) });
-        if (!res) input.checked = !next; // comando non arrivato: ripristina l'interruttore
-        else reloadSoon(500);
+        if (!res || res.ok === false) {                 // annullato o non registrato: l'interruttore torna com'era
+          input.checked = !next;
+          if (res) toast(`${r.label}: lo script non ha registrato la modifica.`, 'err', 3200);
+        } else { toast(`${r.label}: ${next ? 'attivo' : 'disattivato'}`, 'ok'); reloadSoon(500); }
       });
       list.appendChild(row);
     });
@@ -602,7 +601,7 @@ function renderSettings(m) {
 
 /* ---- Log: righe compatte, filtri per tipo, errori in evidenza ---- */
 const ROUTINE_RE = /^(WATCHDOG|SUPERVISOR|REPORT|HEARTBEAT)$/i;
-const PRESENZE_RE = /^(IN|OUT|OUT_PENDING|FORCE_IN|FORCE_OUT|ARRIVO|USCITA|PRESENZ\w*)$/i;   // entrate e uscite   // eventi di routine (modificabile): li nasconde il filtro "Senza routine"
+const PRESENZE_RE = /^(IN|OUT|OUT_PENDING|FORCE_IN|FORCE_OUT|ARRIVO|USCITA|PRESENZ\w*)$/i;   // entrate e uscite
 let _logAll = [], _logFilter = 'all', _logQ = '', _logErr24 = 0, _lastLogsFetch = 0;
 
 const isErrLog = x =>

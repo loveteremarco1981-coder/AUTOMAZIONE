@@ -71,7 +71,7 @@ function openNotifySheet() {
         <label class="toggle-wrap"><input type="checkbox" id="nt-presence" ${p.presence ? 'checked' : ''}><span class="toggle-slider"></span></label></div>
       <div class="tg-row"><div><b>Errori</b><small>Quando nel log compare un errore nuovo</small></div>
         <label class="toggle-wrap"><input type="checkbox" id="nt-errors" ${p.errors ? 'checked' : ''}><span class="toggle-slider"></span></label></div>
-      <p class="sheet-note small">Gli avvisi arrivano finché l’app è aperta o in background sul telefono. Per riceverli anche ad app chiusa, attiva il controllo via email nello script.</p>`;
+      <p class="sheet-note small">Gli avvisi arrivano finché l’app è aperta o in background sul telefono, non quando è chiusa del tutto.</p>`;
     ['presence', 'errors'].forEach(k => {
       wrap.querySelector('#nt-' + k).addEventListener('change', async e => {
         const next = notifyPrefs();

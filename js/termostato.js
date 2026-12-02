@@ -1,9 +1,11 @@
 'use strict';
 /* ============================================================
-   TERMOSTATI VIMAR: lo script fa da termostato (32.termostato.gs).
-   Obiettivo = Comfort nelle fasce, Ridotta fuori (o a casa vuota),
-   oppure una temperatura scelta al volo qui. Lo script accende
-   (scenario "Scalda") e ferma (scenario "Ferma") ogni piano
+   TERMOSTATI VIMAR (32.termostato.gs).
+   Regola 'vimar' (predefinita): gli scenari Comfort e Ridotta hanno la
+   temperatura vera e il termostato la tiene da solo; lo script cambia
+   scenario quando cambia la fascia o la presenza. Senza le applet della
+   temperatura l'app non conosce la temperatura della stanza.
+   Regola 'script': lo script accende (Scalda) e ferma (Ferma) ogni piano
    guardando la temperatura della stanza.
    ============================================================ */
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
@@ -163,6 +165,16 @@ function termoSummary(m) {
   return `Comfort ${gradi(z.giorno.cfg.comfort)} / ridotta ${gradi(z.giorno.cfg.ridotta)}${t.progr === 'slim' ? ` · Comfort slim (finisce ${durataTxt(Number(t.slimMin) || 60)} prima)` : ''} · ${STAGIONE_NOME[t.stagione]}`;
 }
 
+// Dopo un comando lo script rimanda lo stato dei termostati: lo si applica a TUTTA l'app
+// (scheda in Dispositivi, piani in Home, riassunto dei gruppi, riga in Impostazioni), non solo a un pezzo.
+function applicaTermostato(nuovo) {
+  if (!MODEL || !nuovo) return;
+  MODEL.termostato = nuovo; saveModel(MODEL);
+  renderTermostatoCard(MODEL);
+  if (typeof renderOttone === 'function') renderOttone(MODEL);
+  if (typeof renderDevGroups === 'function') renderDevGroups(MODEL);
+}
+
 const quandoTxt = x => x && x.ts ? `<small>alle ${oraTxt(x.ts)}</small>` : '<small>&nbsp;</small>';
 const PIANO = { giorno: '3° piano', notte: '4° piano' };
 
@@ -201,12 +213,12 @@ function zonaHtml(t, [id, nome]) {
   const c = z.cfg || {};
   const estate = t.stagione !== 'inverno';
   const v3 = t.versione >= 3;
-  const fino = estate ? 'primavera-estate' : z.volo ? `${z.volo.origine === 'termostato' ? 'messo sul termostato' : z.volo.origine === 'ridotta' ? 'ridotta dall’app' : 'al volo'} ${finoTxt(z.volo.fino)}`
+  const fino = estate ? 'primavera-estate' : t.manuale ? 'gestione manuale' : z.volo ? `${z.volo.origine === 'termostato' ? 'messo sul termostato' : z.volo.origine === 'ridotta' ? 'ridotta dall’app' : 'al volo'} ${finoTxt(z.volo.fino)}`
     : z.slim && !z.slim.finito ? `Comfort slim ${finoTxt(z.slim.fino)}`
     : z.slim && z.slim.finito ? 'Ridotta: Comfort slim finito, riparte alla prossima fascia'
     : z.prossimo && z.prossimo.ts ? `${COMANDO_NOME[z.programma] || ''} ${finoTxt(z.prossimo.ts)}`
     : z.programma ? `${COMANDO_NOME[z.programma]} tutto il giorno` : '&nbsp;';
-  const obiettivo = estate ? 'Nessuno' : v3 ? gradi(z.obiettivo !== null && z.obiettivo !== undefined ? z.obiettivo : (z.volo ? z.volo.v : c[z.programma]))
+  const obiettivo = estate || t.manuale ? 'Nessuno' : v3 ? gradi(z.obiettivo !== null && z.obiettivo !== undefined ? z.obiettivo : (z.volo ? z.volo.v : c[z.programma]))
     : z.programma ? `${COMANDO_NOME[z.programma]} ${gradi(c[z.programma])}` : '—';
   const vim = regolaVimar(t);
   const caldaia = t.manuale ? 'Manuale' : z.comando ? (vim ? SCENARIO_NOME : CALDAIA_NOME)[z.comando] || z.comando : '—';
@@ -241,8 +253,8 @@ function zonaHtml(t, [id, nome]) {
   return `
     <div class="termo-zone" data-zona="${id}">
       <div class="termo-zone-head"><b>${esc(nome)} ${onOffBadge(z, t)}</b><span>max ${gradi(c.base)}</span></div>
-      <div class="termo-vals">
-        <div><span>Stanza</span><b>${vim && !tempFresca(z) ? '—' : gradi(z.temp && z.temp.v)}</b>${vim && !tempFresca(z) ? '<small>non letta</small>' : quandoTxt(z.temp)}</div>
+      <div class="termo-vals${vim && !tempFresca(z) ? ' due' : ''}">
+        ${vim && !tempFresca(z) ? '' : `<div><span>Stanza</span><b>${gradi(z.temp && z.temp.v)}</b>${quandoTxt(z.temp)}</div>`}
         <div><span>Obiettivo</span><b>${esc(obiettivo)}</b><small>${fino}</small></div>
         ${terzo}
       </div>${volo}
@@ -283,7 +295,7 @@ function bindVolo(box, dopo) {
     const r = await callAdmin('set_termostato', params, { noUndo: true });
     box.classList.remove('is-busy');
     if (!r || r.ok === false) { if (r) toast(r.error ? `Non salvato: ${r.error}` : 'Lo script non ha registrato la temperatura.', 'err', 3200); return; }
-    if (MODEL && r.termostato) { MODEL.termostato = r.termostato; saveModel(MODEL); renderTermostatoCard(MODEL); if (dopo) dopo(); }
+    if (MODEL && r.termostato) { applicaTermostato(r.termostato); if (dopo) dopo(); }
     toast(params['volo_' + zona] === 'off' ? 'Torna il programma' : `${zona === 'giorno' ? '3°' : '4°'} piano: ${gradi(v)} fino al prossimo cambio di fascia`, 'ok', 2600);
   };
   box.querySelectorAll('.tv-btn').forEach(b => b.addEventListener('click', () => {
@@ -339,6 +351,7 @@ function openTermostatoSheet(m) {
         </div>
         ${fasceHtml('tm-fer-' + id, 'Comfort lunedì–venerdì', z.feriali)}
         ${fasceHtml('tm-wk-' + id, 'Comfort sabato e domenica', z.weekend)}
+        <button type="button" class="small-btn tm-copia" data-da="${id === 'giorno' ? 'notte' : 'giorno'}" data-a="${id}">Copia gli orari dal ${id === 'giorno' ? '4°' : '3°'} piano</button>
         <p class="fld-hint">Nella barra: arancione Comfort, il resto Ridotta. "Tutto il giorno": Comfort sempre quando c’è qualcuno in casa (a casa vuota resta Ridotta).</p>
       </div>`;
   };
@@ -360,7 +373,7 @@ function openTermostatoSheet(m) {
         </select></label>
         <label class="fld tm-solo-slim"${t.progr === 'slim' ? '' : ' hidden'}><span>Finisce prima di</span><select id="tm-slim">${[30, 45, 60, 90, 120].map(x => opt(x, Number(t.slimMin || 60), durataTxt(x))).join('')}</select></label>
       </div>
-      <p class="fld-hint">Comfort slim, per il riscaldamento centralizzato: ogni fascia Comfort parte all’ora di sempre ma finisce prima del tempo scelto (es. fascia 17:00–22:30, 1 ora prima → Comfort fino alle 21:30, poi Ridotta). Comfort e Ridotta restano a 22° e 18°. Il pulsante "Comfort" dell’app vale comunque fino alla fascia dopo.</p>
+      <p class="fld-hint">Comfort slim, per il riscaldamento centralizzato: ogni fascia Comfort parte all’ora di sempre ma finisce prima del tempo scelto (es. fascia 17:00–22:30, 1 ora prima → Comfort fino alle 21:30, poi Ridotta). Comfort (${gradi(t.zone.giorno.cfg.comfort)}) e Ridotta (${gradi(t.zone.giorno.cfg.ridotta)}) non cambiano. Il pulsante "Comfort" dell’app vale comunque fino alla fascia dopo.</p>
       <label class="fld"><span>Chi regola la temperatura</span><select id="tm-regola">
         ${opt('vimar', regolaVimar(t) ? 'vimar' : 'script', 'Il termostato (consigliato)')}
         ${opt('script', regolaVimar(t) ? 'vimar' : 'script', 'Lo script, guardando la stanza')}
@@ -416,12 +429,21 @@ function openTermostatoSheet(m) {
   const mmdd = (g, mm) => `${pad($w(mm).value)}-${pad($w(g).value)}`;
   const finito = (r, msg) => {
     if (r && r.ok !== false) {
-      if (MODEL && r.termostato) { MODEL.termostato = r.termostato; saveModel(MODEL); renderTermostatoCard(MODEL); renderSettings(MODEL); }
+      if (MODEL && r.termostato) { applicaTermostato(r.termostato); renderSettings(MODEL); }
       toast(msg, 'ok'); closeSheet(); reloadSoon(800);
     } else if (r) err.textContent = 'Lo script non ha accettato i valori' + (r.error ? ` (${r.error})` : '') + '.';
   };
   const fasciaOk = s => !s.trim() || s.split(/[,;]+/).every(x => /^\s*\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2}\s*$/.test(x));
 
+  // Ogni piano ha i suoi orari: il pulsante li copia dall'altro piano (poi serve Salva)
+  wrap.querySelectorAll('.tm-copia').forEach(b => b.addEventListener('click', () => {
+    haptic();
+    ['tm-fer-', 'tm-wk-'].forEach(pre => {
+      const da = $w('#' + pre + b.dataset.da), box = wrap.querySelector(`.fx[data-id="${pre}${b.dataset.a}"]`);
+      if (da && box && box._imposta) box._imposta(da.value);
+    });
+    toast(`Orari copiati dal ${b.dataset.da === 'giorno' ? '3°' : '4°'} piano: premi Salva per applicarli`, 'info', 3200);
+  }));
   $w('#tm-progr').addEventListener('change', e => { wrap.querySelectorAll('.tm-solo-slim').forEach(x => { x.hidden = e.target.value !== 'slim'; }); });
   $w('#tm-regola').addEventListener('change', e => { wrap.querySelectorAll('.tm-solo-script').forEach(x => { x.hidden = e.target.value !== 'script'; }); });
   $w('#tm-save').addEventListener('click', e => busy(e.currentTarget, async () => {
@@ -543,5 +565,12 @@ function bindFasce(box) {
     fasce.push([a, Math.min(a + 120, 1440)]);
     fasce.sort((x, y) => x[0] - y[0]); disegna();
   });
+  // Usato da "Copia gli orari": sostituisce tutte le fasce con quelle di un testo "06:30-08:30, 17:00-22:30"
+  box._imposta = testo => {
+    fasce = fasceDa(testo);
+    modo = tuttoIlGiorno(fasce) ? 'tutto' : 'orari';
+    orariPrima = modo === 'orari' ? fasce : [];
+    disegna();
+  };
   disegna();
 }

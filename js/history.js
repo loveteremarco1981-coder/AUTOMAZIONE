@@ -140,6 +140,8 @@ function oreTxt(h) {
   return String(Math.round(h * 10) / 10).replace('.', ',') + ' h';
 }
 
+// Con la regola 'vimar' le strisce del riscaldamento sono le ore in Comfort, non le accensioni della caldaia
+const histVimar = () => typeof regolaVimar === 'function' && typeof termo === 'function' && regolaVimar(termo(MODEL));
 function heatingCard(rows, axis) {
   const t = _hist.termo;
   const per = t && t.periodi ? t.periodi[String(_histDays)] : null;
@@ -148,7 +150,9 @@ function heatingCard(rows, axis) {
     const z = per && per[id];
     return `<div class="hb-row">
       <div class="hb-head"><b>${nome}</b>
-        <span>${!z ? 'nessun dato dal registro' : t.versione >= 3
+        <span>${!z ? 'nessun dato dal registro' : t.versione >= 3 && histVimar()
+          ? `Comfort ${oreTxt(z.ore)} · ${z.accensioni} ${z.accensioni === 1 ? 'volta' : 'volte'}${z.oreSpento ? ` · spento ${oreTxt(z.oreSpento)}` : ''}`
+          : t.versione >= 3
           ? `scalda ${oreTxt(z.ore)} · ${z.accensioni} ${z.accensioni === 1 ? 'accensione' : 'accensioni'}${z.oreSpento ? ` · spento ${oreTxt(z.oreSpento)}` : ''} · ${z.modifiche} ${z.modifiche === 1 ? 'modifica' : 'modifiche'} a mano`
           : t.versione
           ? `comfort ${oreTxt(z.ore)} · ridotta ${oreTxt(z.oreRidotta)}${z.oreSpento ? ` · spento ${oreTxt(z.oreSpento)}` : ''} · ${z.modifiche} ${z.modifiche === 1 ? 'modifica' : 'modifiche'} a mano`
@@ -165,7 +169,7 @@ function heatingCard(rows, axis) {
       const barre = piani.map(([id, nome]) => { const o = (g.zone[id] || {}).ore || 0; return `<i class="hb-${id}" style="height:${Math.max(2, o / max * 100).toFixed(0)}%" title="${nome}: ${oreTxt(o)}"></i>`; }).join('');
       return `<div class="hb-day"><div class="hb-bars">${barre}</div><span>${d.toLocaleDateString('it-IT', { weekday: 'short' })}</span></div>`;
     }).join('')}</div>
-    <div class="hb-legend"><span><i class="hb-giorno"></i>3° piano</span><span><i class="hb-notte"></i>4° piano</span><span>${t.versione >= 3 ? 'ore di riscaldamento al giorno' : t.versione ? 'ore di Comfort al giorno' : 'ore di accensione al giorno'}</span></div>`;
+    <div class="hb-legend"><span><i class="hb-giorno"></i>3° piano</span><span><i class="hb-notte"></i>4° piano</span><span>${t.versione >= 3 && histVimar() ? 'ore di Comfort al giorno' : t.versione >= 3 ? 'ore di riscaldamento al giorno' : t.versione ? 'ore di Comfort al giorno' : 'ore di accensione al giorno'}</span></div>`;
   }
   return `<article class="hc-card hc-wide hc-tap" data-detail="heat" role="button" tabindex="0" aria-label="Riscaldamento: apri l’analisi"><header><span class="hc-t">Riscaldamento</span><span class="hc-v"><small>${_histDays <= 1 ? 'ultime 24 ore' : 'ultimi 7 giorni'}</small></span>${HC_ZOOM}</header>
     ${righe}${axis}${giorni}</article>`;
@@ -196,7 +200,9 @@ function renderHistory() {
 
   const SERIE = [{ key: 'temp', color: '#ff9f43', label: 'Esterna' }, { key: 'tg', color: '#f472b6', label: '3° piano' }, { key: 'tn', color: '#a78bfa', label: '4° piano' }];
   const g1 = v => v === null ? '—' : String(Math.round(v * 10) / 10).replace('.', ',') + '°';
-  const legenda = SERIE.map(sr => `<span><i style="background:${sr.color}"></i>${sr.label} <b>${g1(lastVal(rows, sr.key))}</b></span>`).join('');
+  // Solo le serie che hanno dati nel periodo (senza applet della temperatura i piani non ne hanno)
+  const conDati = SERIE.filter(sr => rows.some(r => r[sr.key] !== null));
+  const legenda = conDati.map(sr => `<span><i style="background:${sr.color}"></i>${sr.label} <b>${g1(lastVal(rows, sr.key))}</b></span>`).join('');
 
   body.innerHTML = `
     <article class="hc-card hc-wide hc-tap" data-detail="temp" role="button" tabindex="0" aria-label="Temperature: apri l’analisi"><header><span class="hc-t">Temperature</span>${HC_ZOOM}</header>
@@ -327,12 +333,13 @@ function drawHistDetail(wrap) {
     return `${area}<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   }).join('');
 
-  const chips = tutte.length > 1 ? `<div class="hd-chips">${tutte.map(sr =>
+  const conDati = tutte.filter(sr => rows.some(r => r[sr.key] !== null));
+  const chips = conDati.length > 1 ? `<div class="hd-chips">${conDati.map(sr =>
     `<button type="button" class="hd-chip${_hd.off[sr.key] ? '' : ' on'}" data-serie="${sr.key}" aria-pressed="${!_hd.off[sr.key]}"><i style="background:${sr.color}"></i>${sr.label}</button>`).join('')}</div>` : '';
 
   const bande = vista.bande ? `<div class="hd-bande">${HD_BANDE.map(b => `
       <div class="hd-banda"><span>${b.label}</span>${onOffBand(rows, b.key)}</div>`).join('')}
-      <p class="hd-nota">Strisce verdi: quando lo script ha fatto scaldare il piano.</p></div>` : '';
+      <p class="hd-nota">${histVimar() ? 'Strisce verdi: quando il piano era in Comfort.' : 'Strisce verdi: quando lo script ha fatto scaldare il piano.'}</p></div>` : '';
 
   wrap.innerHTML = `
     ${seg}${chips}

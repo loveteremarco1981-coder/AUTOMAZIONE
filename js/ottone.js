@@ -29,7 +29,7 @@ function renderOttone(m) {
   host.hidden = false;
   m = m || MODEL || {};
   const t = termo(m);
-  const scene = (typeof getScenes === 'function' ? getScenes() : (CONFIG.SCENES || DEFAULT_SCENES)).slice(0, 4);
+  const scene = typeof getScenes === 'function' ? getScenes() : (CONFIG.SCENES || DEFAULT_SCENES);   // tutte: oltre le prime quattro vanno a capo
   const su = tapparelleSu(), rec = lastShutter(null);
   const w = _wx || m.weather || {};
   const num = (v, dec) => v === null || v === undefined || isNaN(Number(v)) ? '—' : (dec ? String(Math.round(Number(v) * 10) / 10).replace('.', ',') : String(Math.round(Number(v))));
@@ -45,14 +45,15 @@ function renderOttone(m) {
     const ob = z && typeof z.obiettivo === 'number' ? z.obiettivo : null;
     return `<button type="button" class="ot-room${caldo ? ' caldo' : ''}" data-piano="${id}" aria-label="${nome}: apri il termostato">
       <span class="ot-room-riga"><span class="ot-room-nome">${nome}</span><span class="onoff ${s.cls}">${esc(s.txt)}</span></span>
-      ${regolaVimar(t) && !tempFresca(z)
+      ${t && t.manuale && !tempFresca(z)
+        ? `<span class="ot-room-val"><b>—</b><small>lo comandi tu</small></span>`
+        : regolaVimar(t) && !tempFresca(z)
         ? `<span class="ot-room-val"><b>${ob !== null ? num(ob, 1) : '—'}°</b><small>${z && z.comando ? (z.hold ? 'a mano' : SCENARIO_NOME[z.comando] || '') : ''}</small></span>`
         : `<span class="ot-room-val"><b>${z && z.temp ? num(z.temp.v, 1) : '—'}°</b><small>${ob !== null ? `→ ${num(ob, 1)}°` : (z && z.modo ? esc(z.modo.v) : '')}</small></span>`}
     </button>`;
   };
 
   const persone = (Array.isArray(m.people) ? m.people : []).filter(p => p.onlineSmart).length;
-  const stato = ($('#state-banner .sb-title') || $('#state-banner b') || {}).textContent || '';
 
   host.innerHTML = `
     <div class="ot-head">
@@ -61,7 +62,7 @@ function renderOttone(m) {
     </div>
 
     <div class="ot-sez"><span>Comandi rapidi</span><button type="button" class="ot-link" data-vai="scene">Modifica</button></div>
-    <div class="ot-quick">
+    <div class="ot-quick${scene.length > 4 ? ' tante' : ''}">
       ${scene.map(tassello).join('')}
       <button type="button" class="ot-tile ot-tall" data-tapparelle aria-label="Tapparelle ${su ? 'aperte' : 'chiuse'}: tocca per ${su ? 'abbassarle' : 'alzarle'}" title="${esc(shutterText(rec))}">
         <span class="ot-ico">${svg(su ? 'down' : 'up')}</span>
@@ -77,7 +78,6 @@ function renderOttone(m) {
       <div><span>Umidità</span><b>${num(w.humidity)}%</b></div>
       <div><span>Vento</span><b>${num(w.windKmh)}<small> km/h</small></b></div>
     </div>`;
-  void stato;
   if (typeof animaHome === 'function' && m && m.termostato) animaHome();
 }
 
@@ -89,12 +89,8 @@ function otClick(e) {
     if (s) busy(sc, () => runScene(s));
     return;
   }
-  if (e.target.closest('[data-tapparelle]')) {
-    const card = $('#fav-grid .fav-card[data-fav="tapparelle"]');
-    if (card) { card.click(); setTimeout(() => renderOttone(MODEL), 900); }
-    else toast('Aggiungi le tapparelle ai Preferiti per usarle da qui.', 'info', 3000);
-    return;
-  }
+  const tap = e.target.closest('[data-tapparelle]');
+  if (tap) { haptic(); busy(tap, () => toggleTapparelle()); return; }
   const p = e.target.closest('[data-piano]');
   if (p) { haptic(); openTermoRapido(p.dataset.piano); }
 }
@@ -167,7 +163,7 @@ function otBindDial(wrap, zona, ridisegna) {
     const r = await callAdmin('set_termostato', { ['volo_' + zona]: v }, { noUndo: true });
     box.classList.remove('is-busy');
     if (!r || r.ok === false) { if (r) toast(r.error ? `Non salvato: ${r.error}` : 'Lo script non ha registrato la temperatura.', 'err', 3200); ridisegna(); return; }
-    if (MODEL && r.termostato) { MODEL.termostato = r.termostato; saveModel(MODEL); renderTermostatoCard(MODEL); if (typeof renderOttone === 'function') renderOttone(MODEL); }
+    if (MODEL && r.termostato) applicaTermostato(r.termostato);
     toast(`${zona === 'giorno' ? '3°' : '4°'} piano: ${gradi(v)} fino al prossimo cambio di fascia`, 'ok', 2600);
     ridisegna();
   };

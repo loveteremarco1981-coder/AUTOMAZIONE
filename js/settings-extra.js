@@ -24,16 +24,16 @@ function extraSettingRows(list, rowHtml, m) {
   // Gestione manuale: lo script smette di comandare i termostati (lo storico continua)
   if (termo(m)) {
     const man = !!m.termostato.manuale;
-    add({ label: 'Termostati: gestione manuale', sub: man ? 'Attiva: li comandi da casa, lo script registra soltanto' : 'Spenta: lo script regola la temperatura di ogni piano',
+    add({ label: 'Termostati: gestione manuale', sub: man ? 'Attiva: li comandi da casa, lo script non manda nessun comando' : (regolaVimar(m.termostato) ? 'Spenta: lo script sceglie Comfort o Ridotta per ogni piano' : 'Spenta: lo script regola la temperatura di ogni piano'),
           icon: 'lock', tone: 'red' },
       `<label class="toggle-wrap"><input type="checkbox" aria-label="Termostati: gestione manuale" ${man ? 'checked' : ''} ${ro ? 'disabled' : ''}><span class="toggle-slider"></span></label>`,
       row => row.querySelector('input').addEventListener('change', async e => {
         const next = e.target.checked;
         const r = await callAdmin('set_termostato', { manuale: next ? '1' : '0' }, { noUndo: true });
         if (!r || r.ok === false) { e.target.checked = !next; if (r) toast('Lo script non ha registrato la modifica.', 'err'); return; }
-        if (MODEL && r.termostato) { MODEL.termostato = r.termostato; saveModel(MODEL); }
+        if (MODEL && r.termostato) applicaTermostato(r.termostato);
         toast(next ? 'Gestione manuale: lo script non comanda più i termostati' : 'Lo script torna a comandare i termostati', 'ok', 3200);
-        renderTermostatoCard(MODEL || m); renderSettings(MODEL || m);
+        renderSettings(MODEL || m);
       }));
   }
 
