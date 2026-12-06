@@ -1,8 +1,9 @@
 'use strict';
 /* ============================================================
    LUCI DI NATALE (Dispositivi → Luci di Natale)
-   Le gestisce lo script (33.natale.gs): accende al tramonto o a
-   un orario, spegne di notte, solo nel periodo scelto.
+   Le gestisce lo script (33.natale.gs): finché l'automazione è
+   attiva (Impostazioni → Natale) accende al tramonto o a un orario
+   e spegne di notte. Nessun periodo: la attivi e la spegni tu.
    L'app mostra "comando inviato": lo stato vero delle prese
    non è noto.
    ============================================================ */
@@ -10,12 +11,6 @@
 const NAT_MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
 const natale = m => (m && m.natale && m.natale.versione ? m.natale : null);
-
-// "12-01" → "1 dicembre"
-function natData(md) {
-  const [mm, gg] = String(md || '').split('-').map(Number);
-  return mm && gg ? `${gg} ${NAT_MESI[mm - 1]}` : '—';
-}
 
 // "2026-12-07" → "oggi" / "domani" / "il 7 dicembre"
 function natGiorno(key) {
@@ -38,7 +33,6 @@ function natAccensioneTxt(c) {
 function nataleRiassunto(m) {
   const n = natale(m); if (!n) return '';
   if (!n.cfg.attiva) return 'Automazione spenta';
-  if (!n.inPeriodo) return `Dal ${natData(n.cfg.dal)} al ${natData(n.cfg.al)}`;
   const p = n.prossimo;
   return p ? `${p.azione === 'accendi' ? 'Accensione' : 'Spegnimento'} ${natGiorno(p.data)} alle ${p.ora}` : 'Automazione attiva';
 }
@@ -63,10 +57,8 @@ function renderNatale(m) {
   const righe = [];
   if (!c.attiva) {
     righe.push('Automazione spenta: le luci si accendono e si spengono solo con i pulsanti qui sotto.');
-  } else if (n.inPeriodo) {
-    righe.push(`Stasera: accensione ${c.accendi === 'orario' ? 'alle ' + esc(n.oggi.accendi) : `alle ${esc(n.oggi.accendi)} (${esc(natAccensioneTxt(c))})`}, spegnimento alle ${esc(n.oggi.spegni)}.`);
   } else {
-    righe.push(`Fuori periodo: l’automazione riparte il ${esc(natData(c.dal))}.`);
+    righe.push(`Stasera: accensione ${c.accendi === 'orario' ? 'alle ' + esc(n.oggi.accendi) : `alle ${esc(n.oggi.accendi)} (${esc(natAccensioneTxt(c))})`}, spegnimento alle ${esc(n.oggi.spegni)}. Resta attiva finché non la spegni.`);
   }
   if (n.prossimo) righe.push(`Prossimo comando: <b>${n.prossimo.azione === 'accendi' ? 'accensione' : 'spegnimento'} ${esc(natGiorno(n.prossimo.data))} alle ${esc(n.prossimo.ora)}</b>.`);
   const ult = natUltimoTxt(n.ultimo);
@@ -78,7 +70,7 @@ function renderNatale(m) {
       <span class="dev-icon t-red">${svg('tree')}</span>
       <span class="shutter-text">
         <span class="shutter-label">Luci di Natale</span>
-        <span class="shutter-sub">Dal ${esc(natData(c.dal))} al ${esc(natData(c.al))} · accensione ${esc(natAccensioneTxt(c))}</span>
+        <span class="shutter-sub">${c.attiva ? 'Attiva' : 'Spenta'} · accensione ${esc(natAccensioneTxt(c))}, spegnimento ${esc(c.spegni)}</span>
       </span>
       <label class="toggle-wrap"><input type="checkbox" id="nat-attiva" aria-label="Automazione luci di Natale" ${c.attiva ? 'checked' : ''} ${ro ? 'disabled' : ''}><span class="toggle-slider"></span></label>
     </div>
@@ -87,7 +79,7 @@ function renderNatale(m) {
     <div class="nat-btns">
       <button class="small-btn" type="button" data-nat="natale_on">${svg('power')}Accendi ora</button>
       <button class="small-btn" type="button" data-nat="natale_off">${svg('x')}Spegni ora</button>
-      <button class="small-btn" type="button" id="nat-edit">${svg('clock')}Periodo e orari</button>
+      <button class="small-btn" type="button" id="nat-edit">${svg('clock')}Orari</button>
     </div>`}`;
   el.hidden = false;
 
@@ -131,28 +123,14 @@ function applicaNatale(n) {
 function openNataleSheet(m) {
   const n = natale(m); if (!n) return;
   const c = { ...n.cfg }, d = n.predefiniti || {};
-  const [daM, daG] = String(c.dal).split('-').map(Number);
-  const [aM, aG] = String(c.al).split('-').map(Number);
   const opt = (v, sel, lab) => `<option value="${v}"${String(v) === String(sel) ? ' selected' : ''}>${lab ?? v}</option>`;
-  const giorni = sel => Array.from({ length: 31 }, (_, i) => opt(i + 1, sel)).join('');
-  const mesi = sel => NAT_MESI.map((x, i) => opt(i + 1, sel, x)).join('');
   const offsets = [-60, -45, -30, -15, 0, 15, 30, 45, 60, 90, 120];
   const offLab = o => (o === 0 ? 'Al tramonto' : `${Math.abs(o)} min ${o < 0 ? 'prima' : 'dopo'}`);
 
   const wrap = document.createElement('div');
   wrap.className = 'se';
   wrap.innerHTML = `
-    <p class="sheet-note">Lo script manda a IFTTT <b>natale_on</b> per accendere e <b>natale_off</b> per spegnere. Il tramonto lo calcola ogni giorno dalla posizione di casa (oggi alle ${esc(n.oggi.tramonto)}).</p>
-    <div class="tm-zone">
-      <h3>Periodo</h3>
-      <div class="fld"><span>Dal</span>
-        <div class="fld-row"><select id="nat-da-g" aria-label="Giorno di inizio">${giorni(daG)}</select><select id="nat-da-m" aria-label="Mese di inizio">${mesi(daM)}</select></div>
-      </div>
-      <div class="fld"><span>al (compreso)</span>
-        <div class="fld-row"><select id="nat-a-g" aria-label="Giorno di fine">${giorni(aG)}</select><select id="nat-a-m" aria-label="Mese di fine">${mesi(aM)}</select></div>
-      </div>
-      <p class="fld-hint">Può passare da un anno all’altro (es. dal 1 dicembre al 6 gennaio). L’ultima sera del periodo le luci si spengono comunque all’ora di spegnimento.</p>
-    </div>
+    <p class="sheet-note">Lo script manda a IFTTT <b>natale_on</b> per accendere e <b>natale_off</b> per spegnere. Il tramonto lo calcola ogni giorno dalla posizione di casa (oggi alle ${esc(n.oggi.tramonto)}). L’automazione la attivi e la spegni tu, in Impostazioni → Natale.</p>
     <div class="tm-zone">
       <h3>Accensione</h3>
       <div class="fld-row">
@@ -177,13 +155,11 @@ function openNataleSheet(m) {
       <button class="btn-primary" type="button" id="nat-save">Salva</button>
       <button class="btn-ghost" type="button" id="nat-reset">Ripristina predefiniti</button>
     </div>
-    <p class="sheet-note small">Predefiniti: dal ${esc(natData(d.dal))} al ${esc(natData(d.al))}, accensione al tramonto, spegnimento alle ${esc(d.spegni)} (venerdì e sabato alle ${esc(d.spegniWe)}).</p>`;
+    <p class="sheet-note small">Predefiniti: accensione al tramonto, spegnimento alle ${esc(d.spegni)} (venerdì e sabato alle ${esc(d.spegniWe)}).</p>`;
   openSheet('Luci di Natale', wrap);
 
   const $w = s => wrap.querySelector(s);
   const err = $w('#nat-err');
-  const pad = x => String(x).padStart(2, '0');
-  const md = (g, mm) => `${pad($w(mm).value)}-${pad($w(g).value)}`;
   const oraOk = s => /^\d{2}:\d{2}$/.test(s);
 
   $w('#nat-modo').addEventListener('change', e => {
@@ -200,16 +176,9 @@ function openNataleSheet(m) {
   $w('#nat-save').addEventListener('click', e => busy(e.currentTarget, async () => {
     err.textContent = '';
     const params = {
-      dal: md('#nat-da-g', '#nat-da-m'), al: md('#nat-a-g', '#nat-a-m'),
       accendi: $w('#nat-modo').value, offset: $w('#nat-offset').value,
       ora: $w('#nat-ora').value, spegni: $w('#nat-spegni').value, spegniWe: $w('#nat-spegni-we').value
     };
-    const giorniMese = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    for (const [k, nome] of [['dal', 'inizio'], ['al', 'fine']]) {
-      const [mm, gg] = params[k].split('-').map(Number);
-      if (gg > giorniMese[mm - 1]) { err.textContent = `La data di ${nome} non esiste (${gg} ${NAT_MESI[mm - 1]}).`; return; }
-    }
-    if (params.dal === params.al) { err.textContent = 'Inizio e fine del periodo sono lo stesso giorno: scegli un periodo più lungo.'; return; }
     if (params.accendi === 'orario' && !oraOk(params.ora)) { err.textContent = 'Scegli l’orario di accensione.'; return; }
     if (!oraOk(params.spegni) || !oraOk(params.spegniWe)) { err.textContent = 'Scegli gli orari di spegnimento.'; return; }
     finito(await callAdmin('set_natale', params, { noUndo: true }), 'Luci di Natale: impostazioni salvate');

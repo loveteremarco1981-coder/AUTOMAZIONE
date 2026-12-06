@@ -1842,3 +1842,5 @@ body.ro .qa-btn {
   text-decoration: underline;
   cursor: pointer;
 }
+.se .fld[hidden],
+.se .fld-row > [hidden] { display: none !important; }
