@@ -1801,3 +1801,44 @@ body.ro .qa-btn {
 /* Senza la temperatura della stanza (il termostato regola da solo): due riquadri invece di tre */
 .termo-vals.due { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tm-copia { margin-top: 4px; }
+
+/* ---- Luci di Natale (Dispositivi) ---- */
+.dev-group[data-tone="red"] .dev-group-ico { background: rgba(248,81,73,.16); color: #ff7b72; }
+.nat-righe {
+  margin: 12px 2px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.nat-righe p { margin: 0 0 6px; }
+.nat-righe p:last-child { margin-bottom: 0; }
+.nat-righe b { color: var(--fg); font-weight: 600; }
+.nat-btns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.nat-btns .small-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.nat-btns .small-btn svg { width: 16px; height: 16px; flex: none; }
+.nat-btns #nat-edit { grid-column: 1 / -1; }
+.nat-card .toggle-wrap { flex: none; }
+.setting-sub .link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #58a6ff);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

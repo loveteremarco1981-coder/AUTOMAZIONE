@@ -2,7 +2,7 @@
 /* ============================================================
    DISPOSITIVI PER GRUPPI
    La pagina mostra un tassello per gruppo (Tapparelle, Riscaldamento,
-   Clima, Telecamere, App collegate) con lo stato in breve; toccandone
+   Clima, Luci di Natale, Andamento, Telecamere, App collegate) con lo stato in breve; toccandone
    uno si apre solo quella sezione, con "‹ Dispositivi" per tornare.
    Rientrando nella scheda Dispositivi si torna sempre ai gruppi.
    ============================================================ */
@@ -11,6 +11,7 @@ const DEV_GRUPPI = [
   { id: 'tapparelle',    nome: 'Tapparelle',    icon: 'shutter', tone: 'blue' },
   { id: 'riscaldamento', nome: 'Riscaldamento', icon: 'thermo',  tone: 'orange' },
   { id: 'clima',         nome: 'Clima',         icon: 'power',   tone: 'cyan' },
+  { id: 'natale',        nome: 'Luci di Natale', icon: 'tree',   tone: 'red' },
   { id: 'andamento',     nome: 'Andamento',     icon: 'chart',   tone: 'pink' },
   { id: 'telecamere',    nome: 'Telecamere',    icon: 'camera',  tone: 'purple' },
   { id: 'app',           nome: 'App collegate', icon: 'phone',   tone: 'green' }
@@ -32,6 +33,7 @@ function devRiassunto(id, m) {
     const g = k => { const v = lastVal(_hist.rows, k); return v === null ? null : String(Math.round(v * 10) / 10).replace('.', ',') + '°'; };
     return [['Fuori', g('temp')], ['3°', g('tg')], ['4°', g('tn')]].filter(x => x[1]).map(x => x.join(' ')).join(' · ') || 'Grafici di temperature, riscaldamento e presenze';
   }
+  if (id === 'natale') return typeof nataleRiassunto === 'function' ? nataleRiassunto(m) : '';
   if (id === 'clima') return 'Condizionatore: accendi o spegni';
   if (id === 'telecamere') {
     const sub = k => { const c = $(`#camera-list .shutter-card[data-cam-key="${k}"] .cam-sub`); return c && c.textContent ? c.textContent.toLowerCase() : null; };
@@ -46,6 +48,7 @@ function devGruppiVisibili() {
   return DEV_GRUPPI.filter(g => {
     const p = $(`.dev-panel[data-group="${g.id}"]`); if (!p) return false;
     if (g.id === 'riscaldamento') return true;
+    if (g.id === 'natale') return !!(MODEL && MODEL.natale && MODEL.natale.versione);
     if (g.id === 'andamento') return typeof _hist !== 'undefined' && !!_hist.ok;
     return !!p.querySelector('.shutter-card, .app-link-card');
   });

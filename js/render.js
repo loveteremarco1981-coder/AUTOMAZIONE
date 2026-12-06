@@ -558,6 +558,31 @@ function renderSettings(m) {
       list.appendChild(row);
     });
 
+    // Luci di Natale: attiva o spegne l'automazione (periodo e orari in Dispositivi → Luci di Natale)
+    const nat = m.natale && m.natale.versione ? m.natale : null;
+    if (nat) {
+      const c = nat.cfg, md = s => { const [mm, gg] = String(s).split('-').map(Number); return `${gg} ${['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'][mm - 1]}`; };
+      const row = document.createElement('div');
+      row.className = 'setting-row';
+      row.innerHTML = rowHtml({ label: 'Natale', sub: `Luci dal ${md(c.dal)} al ${md(c.al)}, ${c.accendi === 'orario' ? 'alle ' + c.ora : 'al tramonto'}`, icon: 'tree', tone: 'red' },
+        `<label class="toggle-wrap"><input type="checkbox" aria-label="Natale" ${c.attiva ? 'checked' : ''}><span class="toggle-slider"></span></label>`);
+      row.querySelector('.setting-sub').insertAdjacentHTML('beforeend', ' · <button type="button" class="link-btn nat-vai">orari</button>');
+      row.querySelector('.nat-vai').addEventListener('click', () => { if (typeof activateDevices === 'function') activateDevices('natale'); });
+      const input = row.querySelector('input');
+      input.addEventListener('change', async e => {
+        const next = e.target.checked;
+        const res = await callAdmin('set_natale', { attiva: String(next) }, { noUndo: true });
+        if (!res || res.ok === false) {
+          input.checked = !next;
+          if (res) toast('Natale: lo script non ha registrato la modifica.', 'err', 3200);
+        } else {
+          toast(`Natale: ${next ? 'attivo' : 'disattivato'}`, 'ok');
+          if (typeof applicaNatale === 'function') applicaNatale(res.natale);
+        }
+      });
+      list.appendChild(row);
+    }
+
     extraSettingRows(list, rowHtml, m);
 
     // Chiave di accesso (si cambia solo su questo dispositivo)
