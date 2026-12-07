@@ -1844,3 +1844,14 @@ body.ro .qa-btn {
 }
 .se .fld[hidden],
 .se .fld-row > [hidden] { display: none !important; }
+.nat-fascia { padding: 10px 0 4px; border-top: 1px solid var(--line); }
+.nat-fascia:first-child { border-top: 0; }
+.nat-fascia-tit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px; font-size: 14px; }
+.nat-fascia-tit span { color: var(--muted); font-size: 12.5px; }
+.nat-fascia .fld-row { flex-wrap: wrap; }
+.nat-fascia .fld { min-width: 0; flex: 1 1 120px; }
+.nat-copia { width: 100%; margin: 4px 0 8px; min-height: 36px; }
+#nat-periodo { margin-top: 10px; }
+#nat-periodo[hidden] { display: none !important; }
+#nat-periodo > .fld-row { flex-direction: column; gap: 8px; }
+#nat-periodo .fld-row .fld-row select:first-child { flex: 0 0 76px; }
