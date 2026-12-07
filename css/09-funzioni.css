@@ -1855,3 +1855,14 @@ body.ro .qa-btn {
 #nat-periodo[hidden] { display: none !important; }
 #nat-periodo > .fld-row { flex-direction: column; gap: 8px; }
 #nat-periodo .fld-row .fld-row select:first-child { flex: 0 0 76px; }
+
+/* ---- Niente zoom col doppio tocco (tutte le pagine) ----
+   "manipulation" toglie il doppio tocco ma lascia scorrere e
+   allargare con due dita. Specificità zero: le regole più precise
+   (cursori, trascinamenti) restano come sono. */
+:where(html, body, *) { touch-action: manipulation; }
+
+/* ---- Barre cliccabili (js/barre.js) ---- */
+.shutter-card, .setting-row { -webkit-tap-highlight-color: transparent; }
+.barra-premuta { transform: scale(.985); filter: brightness(1.12); transition: transform .08s ease, filter .08s ease; }
+@media (prefers-reduced-motion: reduce) { .barra-premuta { transform: none; } }
