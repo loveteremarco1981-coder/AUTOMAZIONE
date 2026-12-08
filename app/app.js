@@ -965,6 +965,26 @@ function avviaServiceWorker() {
   }).catch(() => {});
 }
 
+/* ---------- iPhone: dopo tastiera o selettore la schermata resta "spostata" ----------
+   Nell'app aggiunta alla schermata Home, chiusa la tastiera (o il selettore di ora e nomi)
+   Safari a volte lascia barra in basso e sfondo a metà schermo finché non si scorre.
+   Un micro-scorrimento, appena nessun campo è più attivo, lo costringe a rimettere tutto a posto. */
+function rimettiSchermo() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;   // stai ancora scrivendo
+  const y = window.scrollY;
+  window.scrollTo(0, y + 1);
+  window.scrollTo(0, y);
+  document.body.style.minHeight = window.innerHeight + 'px';
+  requestAnimationFrame(() => { document.body.style.minHeight = ''; });
+}
+function dopoTastiera() { [60, 300, 700].forEach(ms => setTimeout(rimettiSchermo, ms)); }
+document.addEventListener('focusout', dopoTastiera);
+document.addEventListener('change', e => { if (/^(SELECT|INPUT)$/.test(e.target.tagName) && e.target.type !== 'checkbox') { if (e.target.tagName === 'SELECT') e.target.blur(); dopoTastiera(); } });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', dopoTastiera);
+window.addEventListener('orientationchange', dopoTastiera);
+window.addEventListener('pageshow', dopoTastiera);
+
 /* ---------- avvio ---------- */
 (function avvia() {
   $$('.logo').forEach(l => { l.innerHTML = LOGO; });
