@@ -17,6 +17,8 @@
         var t = p === "light" || p === "dark" ? p : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
         document.documentElement.dataset.theme = t;
       } catch (e) {}
+      /* App aperta dalla schermata Home (iPhone): serve a dare all'app tutta l'altezza dello schermo */
+      try { if (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches) document.documentElement.classList.add("da-home"); } catch (e) {}
     })();
   </script>
   <title>Casa · Automazione</title>
@@ -25,7 +27,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/casa-v3-192.png">
   <link rel="icon" type="image/svg+xml" href="icons/casa-v3.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/casa-v3-180.png">
-  <link rel="stylesheet" href="app/app.css?v=202612090060">
+  <link rel="stylesheet" href="app/app.css?v=202612090070">
 </head>
 <body>
   <div id="sfondo" aria-hidden="true"><i class="s-giorno"></i><i class="s-notte"></i></div>
@@ -58,7 +60,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=202612090060"></script>
-  <script src="app/app.js?v=202612090060"></script>
+  <script src="config.js?v=202612090070"></script>
+  <script src="app/app.js?v=202612090070"></script>
 </body>
 </html>

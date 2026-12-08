@@ -72,6 +72,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+/* iPhone, app aperta dalla schermata Home: l'altezza "100%" esclude la barra dell'orologio
+   e in fondo restava una striscia vuota. Con 100vh l'app prende tutto lo schermo. */
+.da-home body { bottom: auto; height: 100vh; height: 100lvh; }
 #scorri { position: absolute; inset: var(--sicuro-su) 0 0 0; z-index: 1; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 [hidden] { display: none !important; }
 button, input, select { font: inherit; color: inherit; }
