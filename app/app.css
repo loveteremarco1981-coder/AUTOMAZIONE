@@ -72,9 +72,16 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
-/* iPhone, app aperta dalla schermata Home: l'altezza "100%" esclude la barra dell'orologio
-   e in fondo restava una striscia vuota. Con 100vh l'app prende tutto lo schermo. */
-.da-home body { bottom: auto; height: 100vh; height: 100lvh; }
+html { background: var(--ground); }
+/* .corta = iPhone, app aperta dalla schermata Home, quando il sistema lascia libera una striscia
+   in fondo allo schermo (alta quanto la barra dell'orologio) dove l'app non può disegnare.
+   Quella striscia prende il colore di fondo: lo sfondo sfuma verso lo stesso colore, così non si
+   vede lo stacco, e barra e avvisi scendono, visto che lo spazio sotto c'è già. */
+.corta #sfondo::after { content: ''; position: absolute; inset: auto 0 0 0; height: 34%; background: linear-gradient(180deg, transparent, var(--ground) 92%); }
+.corta #dock { bottom: 6px; }
+.corta #toast { bottom: 80px; }
+.corta #app { padding-bottom: 92px; }
+.corta .foglio-dentro { padding-bottom: 20px; }
 #scorri { position: absolute; inset: var(--sicuro-su) 0 0 0; z-index: 1; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 [hidden] { display: none !important; }
 button, input, select { font: inherit; color: inherit; }
