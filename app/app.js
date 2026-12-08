@@ -703,7 +703,7 @@ function vistaPersone() {
 /* ---------- Log ---------- */
 const RE_ROUTINE = /^(WATCHDOG|SUPERVISOR|REPORT|HEARTBEAT)$/i;
 const RE_PRESENZE = /^(IN|OUT|OUT_REQ|OUT_PENDING|FORCE_IN|FORCE_OUT|IN_SKIP|OUT_SKIP)$/i;
-const erroreLog = x => /ERR|FAIL/i.test(x.code || '') || (/^IFTTT$/i.test(x.code || '') && !/HTTP_2/i.test(x.desc || ''));
+const erroreLog = x => /(^|_)ERR(OR)?(_|$)|FAIL/i.test(x.code || '') || (/^IFTTT$/i.test(x.code || '') && !/HTTP_2/i.test(x.desc || ''));
 const FILTRI = [['all', 'Tutti', () => true], ['err', 'Errori', erroreLog], ['noroutine', 'Senza routine', x => !RE_ROUTINE.test(x.code || '')], ['presenze', 'Entrate e uscite', x => RE_PRESENZE.test(x.code || '')], ['comandi', 'Comandi', x => /^(IFTTT|ACTIONS|SHUTTERS|TERMOSTATO|STATE)$/i.test(x.code || '')]];
 
 function vistaLog() {
@@ -972,7 +972,10 @@ function avviaServiceWorker() {
 function rimettiSchermo() {
   const a = document.activeElement;
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;   // stai ancora scrivendo
-  const y = window.scrollY;
+  const vv = window.visualViewport;
+  const spostato = vv ? Math.round(vv.offsetTop) : 0;           // > 0 = schermata rimasta "spostata"
+  const y = window.scrollY + spostato;
+  if (spostato > 1) window.scrollTo(0, 0);
   window.scrollTo(0, y + 1);
   window.scrollTo(0, y);
   document.body.style.minHeight = window.innerHeight + 'px';
@@ -981,7 +984,11 @@ function rimettiSchermo() {
 function dopoTastiera() { [60, 300, 700].forEach(ms => setTimeout(rimettiSchermo, ms)); }
 document.addEventListener('focusout', dopoTastiera);
 document.addEventListener('change', e => { if (/^(SELECT|INPUT)$/.test(e.target.tagName) && e.target.type !== 'checkbox') { if (e.target.tagName === 'SELECT') e.target.blur(); dopoTastiera(); } });
-if (window.visualViewport) window.visualViewport.addEventListener('resize', dopoTastiera);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', dopoTastiera);
+  let _vvT = 0;
+  window.visualViewport.addEventListener('scroll', () => { clearTimeout(_vvT); _vvT = setTimeout(rimettiSchermo, 250); });
+}
 window.addEventListener('orientationchange', dopoTastiera);
 window.addEventListener('pageshow', dopoTastiera);
 
