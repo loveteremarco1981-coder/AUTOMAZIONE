@@ -521,9 +521,10 @@ function vistaCasa() {
     ${risc}${tapp}
     ${tassCam('int', 't1', 'verde', 'Interne', 'camera')}
     ${tassCam('est', 't2', 'corallo', 'Esterne', 'video')}
-    <section class="scheda meteo" style="grid-area:wx">
+    <section class="scheda meteo" style="grid-area:wx" data-meteo role="button" tabindex="0" aria-label="Previsioni del tempo">
       <span class="meteo-ico" aria-hidden="true">${icoMeteo(w.icon)}</span>
       <div><p class="muto forte">${esc(saluto())}</p><p class="meteo-t"><b>${num(w.tempC)}°</b><span>fuori</span></p><p class="muto">Umidità ${num(w.humidity)}% · vento ${num(w.windKmh)} km/h</p></div>
+      <span class="meteo-vai" aria-hidden="true">${ico('chevron')}</span>
     </section>
     <div class="minis" style="grid-area:small">${mini('set_vacanza', 'vacanza', 'Vacanza', 'plane')}${mini('set_override', 'override', 'Override', 'shield')}</div>
     <section class="scheda clima" style="grid-area:ac">
@@ -574,6 +575,78 @@ function legaQuadrante() {
     e.preventDefault(); v = Math.min(hi, Math.max(lo, v + d)); cambiato = true; S.trascina = true; mostra();
     clearTimeout(tt); tt = setTimeout(manda, 1000);
   });
+}
+
+/* ---------- Previsioni del tempo (foglio) ---------- */
+const TEMPO = [[0, 'Sereno'], [1, 'Quasi sereno'], [2, 'Poco nuvoloso'], [3, 'Coperto'], [48, 'Nebbia'], [57, 'Pioviggine'], [65, 'Pioggia'], [67, 'Pioggia gelata'],
+  [75, 'Neve'], [77, 'Nevischio'], [82, 'Rovesci'], [86, 'Rovesci di neve'], [99, 'Temporale']];
+const tempoTxt = c => { const n = parseInt(c, 10); if (isNaN(n)) return ''; return (TEMPO.find(x => n <= x[0]) || TEMPO[TEMPO.length - 1])[1]; };
+
+function apriFoglio(titolo, html) {
+  let f = $('#foglio');
+  if (!f) {
+    f = document.createElement('div'); f.id = 'foglio';
+    f.innerHTML = '<div class="foglio-dentro vetro" role="dialog" aria-modal="true" aria-labelledby="foglio-titolo"><div class="foglio-capo"><h2 id="foglio-titolo"></h2><button type="button" class="tondo" data-chiudi-foglio aria-label="Chiudi"></button></div><div id="foglio-corpo"></div></div>';
+    document.body.appendChild(f);
+    $('[data-chiudi-foglio]', f).innerHTML = ico('x');
+    f.addEventListener('click', e => { if (e.target === f) chiudiFoglio(); });
+  }
+  $('#foglio-titolo').textContent = titolo;
+  $('#foglio-corpo').innerHTML = html;
+  f.hidden = false;
+  document.body.classList.add('foglio-aperto');
+  requestAnimationFrame(() => f.classList.add('in'));
+  setTimeout(() => $('[data-chiudi-foglio]', f).focus({ preventScroll: true }), 60);
+}
+function chiudiFoglio() {
+  const f = $('#foglio'); if (!f || f.hidden) return;
+  f.classList.remove('in');
+  document.body.classList.remove('foglio-aperto');
+  setTimeout(() => { if (!f.classList.contains('in')) f.hidden = true; }, 260);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') chiudiFoglio();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('section[data-meteo]')) { e.preventDefault(); apriMeteo(); }
+});
+
+async function apriMeteo() {
+  tic();
+  const w = meteo();
+  const adesso = `<div class="prev-ora"><span class="meteo-ico" aria-hidden="true">${icoMeteo(w.icon)}</span><div><p class="meteo-t"><b>${num(w.tempC)}°</b><span>${esc(tempoTxt(w.icon) || 'adesso')}</span></p><p class="muto">Umidità ${num(w.humidity)}% · vento ${num(w.windKmh)} km/h</p></div></div>`;
+  apriFoglio('Meteo', adesso + '<p class="muto prev-attesa">Carico le previsioni…</p>');
+  const c = CONFIG.WEATHER || {};
+  if (!c.lat || !c.lon) { $('.prev-attesa').textContent = 'Posizione di casa non impostata: previsioni non disponibili.'; return; }
+  try {
+    if (!S.prev || Date.now() - S.prev.ts > 30 * 60000) {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(c.lat) + '&longitude=' + encodeURIComponent(c.lon) +
+        '&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset' +
+        '&forecast_days=7&timezone=' + encodeURIComponent(c.tz || 'Europe/Rome'));
+      if (!r.ok) throw new Error('http ' + r.status);
+      S.prev = { ts: Date.now(), d: await r.json() };
+    }
+    const corpo = $('#foglio-corpo'); if (!corpo || $('#foglio').hidden) return;
+    const h = S.prev.d.hourly || {}, g = S.prev.d.daily || {};
+    const ora0 = Date.now() - 30 * 60000;
+    const ore = (h.time || []).map((t, i) => ({ t: new Date(t).getTime(), temp: h.temperature_2m[i], code: h.weather_code[i], p: (h.precipitation_probability || [])[i] }))
+      .filter(x => x.t >= ora0).slice(0, 12);
+    const tutteMin = Math.min(...(g.temperature_2m_min || [0])), tutteMax = Math.max(...(g.temperature_2m_max || [1]));
+    const giorni = (g.time || []).map((t, i) => {
+      const d = new Date(t + 'T12:00:00'), min = g.temperature_2m_min[i], max = g.temperature_2m_max[i];
+      const nome = i === 0 ? 'Oggi' : i === 1 ? 'Domani' : cap(d.toLocaleDateString('it-IT', { weekday: 'long' }));
+      const sx = (min - tutteMin) / (tutteMax - tutteMin || 1) * 100, lg = Math.max(8, (max - min) / (tutteMax - tutteMin || 1) * 100);
+      const p = (g.precipitation_probability_max || [])[i];
+      return `<div class="prev-giorno"><b>${nome}<small>${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</small></b>
+        <span class="prev-ico" title="${esc(tempoTxt(g.weather_code[i]))}">${icoMeteo(g.weather_code[i])}<small>${p != null && p >= 20 ? p + '%' : ''}</small></span>
+        <span class="prev-min">${Math.round(min)}°</span><span class="prev-barra" aria-hidden="true"><i style="margin-left:${sx.toFixed(1)}%;width:${Math.min(100 - sx, lg).toFixed(1)}%"></i></span><span class="prev-max">${Math.round(max)}°</span></div>`;
+    }).join('');
+    const alba = (g.sunrise || [])[0], tram = (g.sunset || [])[0];
+    corpo.innerHTML = adesso +
+      `<h3 class="prev-tit">Prossime ore</h3><div class="prev-ore">${ore.map(x => `<div><small>${ora(x.t)}</small>${icoMeteo(x.code)}<b>${Math.round(x.temp)}°</b><small class="pioggia">${x.p != null && x.p >= 20 ? x.p + '%' : '&nbsp;'}</small></div>`).join('')}</div>
+       <h3 class="prev-tit">Prossimi giorni</h3><div class="prev-giorni">${giorni}</div>
+       <p class="muto prev-piede">${alba ? `Alba ${oraDi(alba)} · tramonto ${oraDi(tram)} · ` : ''}la percentuale è la probabilità di pioggia. Dati Open‑Meteo.</p>`;
+  } catch (_) {
+    const a = $('.prev-attesa'); if (a) a.textContent = 'Previsioni non disponibili: controlla la connessione.';
+  }
 }
 
 /* ---------- Scene ---------- */
@@ -713,8 +786,10 @@ function vistaImp() {
    TOCCHI
    ============================================================ */
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-meteo]')) { apriMeteo(); return; }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
+  if ('chiudiFoglio' in d) { chiudiFoglio(); return; }
 
   if (d.vista) { tic(); vai(d.vista); return; }
   if (b.id === 'btn-aggiorna') { tic(); carica(true); return; }

@@ -25,7 +25,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/casa-v2-192.png">
   <link rel="icon" type="image/svg+xml" href="icons/casa-v2.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/casa-v2-180.png">
-  <link rel="stylesheet" href="app/app.css?v=202612090010">
+  <link rel="stylesheet" href="app/app.css?v=202612090020">
 </head>
 <body>
   <div id="sfondo" aria-hidden="true"><i class="s-giorno"></i><i class="s-notte"></i></div>
@@ -34,7 +34,7 @@
     <header id="testa" class="vetro">
       <span class="logo" aria-hidden="true"></span>
       <span class="testa-txt"><b>Casa</b><small id="testa-stato">Carico…</small></span>
-      <span class="pillola" id="testa-meteo" hidden></span>
+      <button type="button" class="pillola" id="testa-meteo" data-meteo aria-label="Previsioni del tempo" hidden></button>
       <button type="button" class="tondo" id="btn-aggiorna" aria-label="Aggiorna i dati"></button>
     </header>
 
@@ -58,7 +58,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=202612090010"></script>
-  <script src="app/app.js?v=202612090010"></script>
+  <script src="config.js?v=202612090020"></script>
+  <script src="app/app.js?v=202612090020"></script>
 </body>
 </html>
