@@ -4,39 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
+  <!-- Sicurezza: la pagina può eseguire solo i propri file e parlare solo con lo script di casa (Google) e con il meteo -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://script.google.com https://script.googleusercontent.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com https://api.open-meteo.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#1d1b19">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Casa">
-  <script>
-    /* Tema scelto: applicato subito, prima del disegno */
-    (function () {
-      try {
-        var p = localStorage.getItem("ui_theme") || "auto";
-        var t = p === "light" || p === "dark" ? p : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-        document.documentElement.dataset.theme = t;
-      } catch (e) {}
-      /* iPhone, app aperta dalla schermata Home: se il sistema lascia una striscia libera in fondo, l'app si adatta (.corta) */
-      try {
-        var casa = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-        var misura = function () {
-          var alto = matchMedia("(orientation: portrait)").matches ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
-          document.documentElement.classList.toggle("corta", casa && alto - window.innerHeight > 20);
-        };
-        if (casa) document.documentElement.classList.add("da-home");
-        misura(); [200, 600, 1500, 3000].forEach(function (ms) { setTimeout(misura, ms); });
-        window.addEventListener("pageshow", misura); window.addEventListener("resize", misura); window.addEventListener("orientationchange", function () { setTimeout(misura, 300); });
-      } catch (e) {}
-    })();
-  </script>
+  <script src="app/tema.js?v=202612090100"></script>
   <title>Casa · Automazione</title>
   <link rel="manifest" href="manifest.webmanifest?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/casa-v3-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/casa-v3-192.png">
   <link rel="icon" type="image/svg+xml" href="icons/casa-v3.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/casa-v3-180.png">
-  <link rel="stylesheet" href="app/app.css?v=202612090090">
+  <link rel="stylesheet" href="app/app.css?v=202612090100">
 </head>
 <body>
   <div id="sfondo" aria-hidden="true"><i class="s-giorno"></i><i class="s-notte"></i></div>
@@ -69,7 +52,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=202612090090"></script>
-  <script src="app/app.js?v=202612090090"></script>
+  <script src="config.js?v=202612090100"></script>
+  <script src="app/app.js?v=202612090100"></script>
 </body>
 </html>

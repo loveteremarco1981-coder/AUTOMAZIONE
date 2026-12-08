@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -428,8 +429,8 @@
   <script src="js/termostato.js?v=202612082300"></script>
   <script src="js/ottone.js?v=202612082300"></script>
   <script src="js/render.js?v=202612082300"></script>
-  <!-- Motion (motion.dev): "@latest" si aggiorna da sola; se non arriva, l'app va uguale senza animazioni -->
-  <script src="https://cdn.jsdelivr.net/npm/motion@latest/dist/motion.js" async crossorigin="anonymous" onload="if (window.animaHome && typeof MODEL !== 'undefined' && MODEL && document.querySelector('#ot-home .ot-room')) animaHome()"></script>
+  <!-- Motion (motion.dev) 15.0.2, copia nel repository: nessun codice caricato da siti esterni (sicurezza) -->
+  <script src="js/vendor/motion.js?v=15.0.2" async onload="if (window.animaHome && typeof MODEL !== 'undefined' && MODEL && document.querySelector('#ot-home .ot-room')) animaHome()"></script>
   <script src="js/animazioni.js?v=202612082300"></script>
   <script src="js/avvio.js?v=202612082300"></script>
   <script src="js/collegamenti.js?v=202612082300"></script>
