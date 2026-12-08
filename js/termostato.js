@@ -173,6 +173,7 @@ function applicaTermostato(nuovo) {
   renderTermostatoCard(MODEL);
   if (typeof renderOttone === 'function') renderOttone(MODEL);
   if (typeof renderDevGroups === 'function') renderDevGroups(MODEL);
+  if (typeof renderDash === 'function') renderDash(MODEL);
 }
 
 const quandoTxt = x => x && x.ts ? `<small>alle ${oraTxt(x.ts)}</small>` : '<small>&nbsp;</small>';

@@ -15,6 +15,7 @@ function renderModel(m) {
   if (typeof renderNatale === 'function') renderNatale(m);
   if (typeof renderDevGroups === 'function') renderDevGroups(m);
   if (typeof renderCollegamenti === 'function') renderCollegamenti(m);
+  if (typeof renderDash === 'function') renderDash(m);
 }
 
 async function loadAll(manual) {
