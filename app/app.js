@@ -412,20 +412,20 @@ function disegna() {
       : `<div class="scheda vuoto"><p>Impossibile caricare i dati. Controlla la connessione.</p><button type="button" class="btn pieno" data-riprova>Riprova</button></div>`;
     return;
   }
-  const y = window.scrollY;
+  const sc = $('#scorri'), y = sc.scrollTop;
   v.dataset.vista = S.vista;
   v.innerHTML = ({ casa: vistaCasa, scene: vistaScene, persone: vistaPersone, log: vistaLog, imp: vistaImp })[S.vista]();
   if (S.vista === 'casa') legaQuadrante();
   if (S.vista === 'log') disegnaElencoLog();
-  window.scrollTo(0, y);
+  sc.scrollTop = y;
 }
 
 function vai(vista) {
-  if (S.vista === vista) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (S.vista === vista) { $('#scorri').scrollTo({ top: 0, behavior: 'smooth' }); return; }
   S.vista = vista;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   disegna();
-  window.scrollTo(0, 0);
+  $('#scorri').scrollTop = 0;
   if (vista === 'log' && Date.now() - S.logTs > 30000) caricaLog();
 }
 
@@ -965,21 +965,13 @@ function avviaServiceWorker() {
   }).catch(() => {});
 }
 
-/* ---------- iPhone: dopo tastiera o selettore la schermata resta "spostata" ----------
-   Nell'app aggiunta alla schermata Home, chiusa la tastiera (o il selettore di ora e nomi)
-   Safari a volte lascia barra in basso e sfondo a metà schermo finché non si scorre.
-   Un micro-scorrimento, appena nessun campo è più attivo, lo costringe a rimettere tutto a posto. */
+/* ---------- iPhone: dopo tastiera o selettore ----------
+   La pagina non deve mai scorrere (scorre solo #scorri): se dopo la tastiera Safari
+   la lascia spostata, la si riporta a zero appena nessun campo è più attivo. */
 function rimettiSchermo() {
   const a = document.activeElement;
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;   // stai ancora scrivendo
-  const vv = window.visualViewport;
-  const spostato = vv ? Math.round(vv.offsetTop) : 0;           // > 0 = schermata rimasta "spostata"
-  const y = window.scrollY + spostato;
-  if (spostato > 1) window.scrollTo(0, 0);
-  window.scrollTo(0, y + 1);
-  window.scrollTo(0, y);
-  document.body.style.minHeight = window.innerHeight + 'px';
-  requestAnimationFrame(() => { document.body.style.minHeight = ''; });
+  if (window.scrollY || window.scrollX || (window.visualViewport && window.visualViewport.offsetTop > 1)) window.scrollTo(0, 0);
 }
 function dopoTastiera() { [60, 300, 700].forEach(ms => setTimeout(rimettiSchermo, ms)); }
 document.addEventListener('focusout', dopoTastiera);
