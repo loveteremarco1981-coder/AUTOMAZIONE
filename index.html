@@ -24,7 +24,9 @@
           var alto = matchMedia("(orientation: portrait)").matches ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
           document.documentElement.classList.toggle("corta", casa && alto - window.innerHeight > 20);
         };
-        misura(); window.addEventListener("resize", misura); window.addEventListener("orientationchange", function () { setTimeout(misura, 300); });
+        if (casa) document.documentElement.classList.add("da-home");
+        misura(); [200, 600, 1500, 3000].forEach(function (ms) { setTimeout(misura, ms); });
+        window.addEventListener("pageshow", misura); window.addEventListener("resize", misura); window.addEventListener("orientationchange", function () { setTimeout(misura, 300); });
       } catch (e) {}
     })();
   </script>
@@ -34,7 +36,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/casa-v3-192.png">
   <link rel="icon" type="image/svg+xml" href="icons/casa-v3.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/casa-v3-180.png">
-  <link rel="stylesheet" href="app/app.css?v=202612090080">
+  <link rel="stylesheet" href="app/app.css?v=202612090090">
 </head>
 <body>
   <div id="sfondo" aria-hidden="true"><i class="s-giorno"></i><i class="s-notte"></i></div>
@@ -67,7 +69,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=202612090080"></script>
-  <script src="app/app.js?v=202612090080"></script>
+  <script src="config.js?v=202612090090"></script>
+  <script src="app/app.js?v=202612090090"></script>
 </body>
 </html>

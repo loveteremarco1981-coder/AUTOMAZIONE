@@ -73,6 +73,10 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 html { background: var(--ground); }
+/* iPhone, app aperta dalla schermata Home: se la pagina non è più alta dello schermo, il sistema
+   le toglie in fondo una striscia alta quanto la barra dell'orologio. Rendendo la pagina più alta
+   proprio di quella misura, l'app torna a occupare tutto lo schermo. Se non basta, vale .corta. */
+html.da-home { height: auto; min-height: calc(100% + env(safe-area-inset-top, 0px)); overflow: visible; }
 /* .corta = iPhone, app aperta dalla schermata Home, quando il sistema lascia libera una striscia
    in fondo allo schermo (alta quanto la barra dell'orologio) dove l'app non può disegnare.
    Quella striscia prende il colore di fondo: lo sfondo sfuma verso lo stesso colore, così non si
