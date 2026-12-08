@@ -227,15 +227,15 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 
 /* ---------- griglie ---------- */
 .griglia { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.griglia.casa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "big big" "light light" "t1 t2" "wx wx" "small small" "ac ac"; }
-.griglia.casa.senza-risc { grid-template-areas: "light light" "t1 t2" "wx wx" "small small" "ac ac"; }
+.griglia.casa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "wx wx" "big big" "light light" "t1 t2" "small small" "ac ac"; }
+.griglia.casa.senza-risc { grid-template-areas: "wx wx" "light light" "t1 t2" "small small" "ac ac"; }
 @container finestra (min-width: 640px) {
-  .griglia.casa { grid-template-areas: "light light" "big t1" "big t2" "wx small" "ac ac"; }
-  .griglia.casa.senza-risc { grid-template-areas: "light light" "t1 t2" "wx small" "ac ac"; }
+  .griglia.casa { grid-template-areas: "wx wx" "light light" "big t1" "big t2" "small ac"; }
+  .griglia.casa.senza-risc { grid-template-areas: "wx wx" "light light" "t1 t2" "small ac"; }
   .griglia.scene, .griglia.persone, .griglia.imp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container finestra (min-width: 920px) {
-  .griglia.casa { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "big light light" "big t1 t2" "wx small small" "ac ac ac"; }
+  .griglia.casa { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "wx wx wx" "big light light" "big t1 t2" "ac small small"; }
   .griglia.scene { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .griglia.persone { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
