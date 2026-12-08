@@ -84,6 +84,7 @@ function renderSkinPick() {
     lume:     '<i style="background:#0c1118"></i><b style="background:#151c27"></b><b style="background:#151c27"></b><u style="background:#8fc1ff"></u>',
     giorno:   '<i style="background:#eff2f0"></i><b style="background:#fff;box-shadow:inset 0 0 0 1px rgba(20,32,28,.12)"></b><b style="background:#fff;box-shadow:inset 0 0 0 1px rgba(20,32,28,.12)"></b><u style="background:#1d6b52"></u>',
     ottone:   '<i style="background:linear-gradient(180deg,#2f3335,#1d1f20)"></i><b style="background:linear-gradient(160deg,#e2c48a,#c9a45c)"></b><b style="background:#34383a"></b><u style="background:#c9a45c"></u>',
+    vetro:    '<i style="background:radial-gradient(60% 50% at 20% 15%,rgba(232,205,140,.55),transparent 70%),radial-gradient(60% 60% at 90% 40%,rgba(124,168,118,.5),transparent 70%),#232925"></i><b style="background:rgba(169,199,161,.38);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)"></b><b style="background:rgba(220,207,156,.32);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)"></b><u style="background:#a9c7a1"></u>',
     classico: '<i style="background:radial-gradient(circle at 30% 20%,#3b4a8a,#0d1117 70%)"></i><b style="background:rgba(255,255,255,.12)"></b><b style="background:rgba(255,255,255,.12)"></b><u style="background:#58a6ff"></u>'
   };
   box.innerHTML = Object.entries(SKINS).map(([id, s]) => `

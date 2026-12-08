@@ -1,6 +1,6 @@
 /* ============================================================
    ASPETTI — tre proposte grafiche per Casa · Automazione.
-   Si attivano con <html data-skin="lume | giorno | tinta">.
+   Si attivano con <html data-skin="lume | giorno | tinta | ottone | vetro">.
    La barra in basso con la perla di luce resta la stessa in tutte:
    stesso movimento, stessa piastra che si solleva, stesso colore per scheda.
    ============================================================ */
@@ -433,6 +433,205 @@
 
 [data-skin="ottone"] .skin-opt.is-active { border-color: var(--ottone); box-shadow: 0 0 0 3px rgba(201,164,92,.25); }
 
+
+/* ============================================================
+   5) VETRO — vetro colorato sopra una stanza in penombra.
+      Lo sfondo imita la luce sfocata di una casa la sera (lampada
+      calda, verde delle piante, muro rosato); i pannelli sono vetro
+      fumé, e i due piani e il meteo hanno ognuno la sua tinta
+      (salvia, sabbia, argilla). Acceso = salvia pieno.
+      Niente sfocatura sulle schede (costa batteria sull'iPhone):
+      solo su barra di stato, fogli e barra in basso.
+   ============================================================ */
+
+:root[data-skin="vetro"] {
+  --bg: #1d221f;
+  --bg2: #262c28;
+  --bg3: rgba(255,255,255,.09);
+  --card: rgba(255,255,255,.075);
+  --card-hover: rgba(255,255,255,.11);
+  --line: rgba(255,255,255,.08);
+  --line2: rgba(255,255,255,.15);
+  --fg: #f2f1ea;
+  --muted: #b3b8ae;
+  --muted2: #8d9389;
+  --salvia: #a9c7a1;
+  --salvia-scuro: #7fa678;
+  --sabbia: #dccf9c;
+  --argilla: #cfa596;
+  --accent: #a9c7a1;
+  --accent2: #a9c7a1;
+  --accent-dim: rgba(169,199,161,.18);
+  --ga: .075;
+  --glass-edge: rgba(255,255,255,.15);
+  --glass-hi: rgba(255,255,255,.18);
+  --r-card: 24px;
+  --radius: 22px;
+  --radius-sm: 15px;
+  --tondo: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+[data-skin="vetro"] body {
+  background: #1d221f;
+  font-size: 15px;
+}
+
+/* la "stanza" sfocata dietro il vetro */
+[data-skin="vetro"] body::before {
+  display: block;
+  inset: -10%;
+  background:
+    radial-gradient(34% 26% at 16% 10%, rgba(232,205,140,.42), transparent 72%),
+    radial-gradient(30% 34% at 92% 30%, rgba(124,168,118,.36), transparent 72%),
+    radial-gradient(40% 30% at 30% 70%, rgba(205,160,142,.26), transparent 74%),
+    radial-gradient(38% 30% at 82% 92%, rgba(150,180,140,.22), transparent 72%),
+    linear-gradient(180deg, #2a302b 0%, #1d221f 55%, #191d1a 100%);
+  filter: saturate(1.05);
+}
+[data-skin="vetro"] body::after { opacity: .10; height: 34vh; }
+
+[data-skin="vetro"] .st-card,
+[data-skin="vetro"] .fav-card,
+[data-skin="vetro"] .person-chip,
+[data-skin="vetro"] .shutter-card,
+[data-skin="vetro"] .app-link-card,
+[data-skin="vetro"] .people-detail-card,
+[data-skin="vetro"] .qa-btn,
+[data-skin="vetro"] .scene-btn,
+[data-skin="vetro"] .info-card,
+[data-skin="vetro"] .log-row,
+[data-skin="vetro"] .appearance-card,
+[data-skin="vetro"] .settings-list,
+[data-skin="vetro"] .events-list,
+[data-skin="vetro"] .temp-card,
+[data-skin="vetro"] .termo-card,
+[data-skin="vetro"] .family-card,
+[data-skin="vetro"] .hc-card,
+[data-skin="vetro"] .dev-group,
+[data-skin="vetro"] .link-bar {
+  background: linear-gradient(165deg, rgba(255,255,255,.115), rgba(255,255,255,.055));
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 14px 34px rgba(8,12,9,.32);
+  border-radius: var(--r-card);
+}
+
+[data-skin="vetro"] .hero-title,
+[data-skin="vetro"] .section-title,
+[data-skin="vetro"] .ot-titolo,
+[data-skin="vetro"] .st-value,
+[data-skin="vetro"] .tc-val,
+[data-skin="vetro"] .termo-vals b,
+[data-skin="vetro"] .tb-title,
+[data-skin="vetro"] .sheet-head h2 { font-family: var(--tondo); }
+[data-skin="vetro"] .hero-title { font-size: 34px; font-weight: 600; letter-spacing: -.02em; color: #fff; }
+[data-skin="vetro"] .hero-sub { font-size: 15px; color: var(--muted); }
+[data-skin="vetro"] .section-title { font-size: 16px; font-weight: 600; margin-top: 18px; color: var(--fg); }
+[data-skin="vetro"] .ot-titolo { font-weight: 600; }
+
+/* barra dello stato casa: l'unico vetro sfocato in alto */
+[data-skin="vetro"] .state-banner {
+  background: rgba(255,255,255,.10);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  border-radius: 22px;
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+[data-skin="vetro"] .icon-btn,
+[data-skin="vetro"] .weather-pill {
+  background: rgba(255,255,255,.10);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+
+/* tasselli rapidi: vetro chiaro; acceso = salvia pieno */
+[data-skin="vetro"] .ot-quick { border-color: var(--glass-edge); background: rgba(255,255,255,.05); border-radius: 22px; }
+[data-skin="vetro"] .ot-tile { background: rgba(255,255,255,.10); border-radius: 15px; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+[data-skin="vetro"] .ot-tall.on { background: linear-gradient(165deg, #c2dbb9, var(--salvia) 55%, var(--salvia-scuro)); }
+[data-skin="vetro"] .ot-tall.on .ot-ico,
+[data-skin="vetro"] .ot-tall.on .ot-lab { color: #1d2a1d; }
+
+/* i due piani e il meteo: vetro tinto, un colore ciascuno */
+[data-skin="vetro"] .ot-room {
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
+  background: linear-gradient(165deg, rgba(169,199,161,.30), rgba(169,199,161,.12));
+}
+[data-skin="vetro"] .ot-room + .ot-room { background: linear-gradient(165deg, rgba(220,207,156,.28), rgba(220,207,156,.10)); }
+[data-skin="vetro"] .ot-room.caldo { box-shadow: inset 0 0 0 1.5px rgba(232,205,140,.65), inset 0 1px 0 rgba(255,255,255,.16); }
+[data-skin="vetro"] .ot-fuori {
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 20px;
+  background: linear-gradient(165deg, rgba(207,165,150,.26), rgba(207,165,150,.10));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+}
+[data-skin="vetro"] .ot-fuori > div + div { border-left-color: rgba(255,255,255,.14); }
+
+/* icone su vetro chiaro */
+[data-skin="vetro"] .scene-ico,
+[data-skin="vetro"] .scene-btn[data-tone] .scene-ico { background: rgba(255,255,255,.12); color: var(--fg); border-radius: 15px; }
+[data-skin="vetro"] .fav-glyph { background: rgba(255,255,255,.12) !important; box-shadow: none; border-radius: 13px; }
+[data-skin="vetro"] .fav-glyph img { filter: grayscale(1) brightness(2.2); }
+[data-skin="vetro"] .fav-card.active { background: linear-gradient(165deg, #c2dbb9, var(--salvia) 60%, var(--salvia-scuro)); border-color: rgba(255,255,255,.35); box-shadow: 0 12px 28px rgba(127,166,120,.28); }
+[data-skin="vetro"] .fav-card.active .fav-glyph { background: rgba(29,42,29,.14) !important; }
+[data-skin="vetro"] .fav-card.active .fav-glyph img { filter: brightness(0) opacity(.75); }
+[data-skin="vetro"] .fav-card.active .fav-label,
+[data-skin="vetro"] .fav-card.active .fav-status { color: #1d2a1d; }
+[data-skin="vetro"] .fav-card.active .fav-status::before { background: #1d2a1d; }
+
+[data-skin="vetro"] .termo-vals > div,
+[data-skin="vetro"] .termo-volo,
+[data-skin="vetro"] .hd-read,
+[data-skin="vetro"] .hp-kpi > div { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.08); }
+
+[data-skin="vetro"] .small-btn,
+[data-skin="vetro"] .sh-btn { background: rgba(255,255,255,.10); border: 1px solid var(--glass-edge); color: var(--fg); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+[data-skin="vetro"] .chip { background: rgba(255,255,255,.08); border-color: var(--glass-edge); }
+[data-skin="vetro"] .chip.on { background: var(--salvia); border-color: var(--salvia); color: #1d2a1d; }
+[data-skin="vetro"] .chip.on b { color: #1d2a1d; }
+[data-skin="vetro"] .seg-btn.is-active,
+[data-skin="vetro"] .hd-seg .seg-btn.is-active { background: var(--salvia); color: #1d2a1d; }
+[data-skin="vetro"] .toggle-wrap input:checked + .toggle-slider { background: var(--salvia-scuro); }
+[data-skin="vetro"] .btn-primary { background: var(--salvia); color: #1d2a1d; }
+[data-skin="vetro"] .fld input[type="text"],
+[data-skin="vetro"] .fld input[type="time"],
+[data-skin="vetro"] .fld input[type="number"],
+[data-skin="vetro"] .fld select { background: rgba(0,0,0,.22); border-color: var(--glass-edge); }
+
+[data-skin="vetro"] .sheet {
+  background: rgba(36,42,38,.86);
+  border: 1px solid var(--glass-edge);
+  backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+}
+[data-skin="vetro"] .tab-plate { opacity: .96; }
+[data-skin="vetro"] .tab-plate g:first-of-type { fill: #4a554c; }
+[data-skin="vetro"] .tab-plate g:last-of-type { fill: #2a312c; }
+
+/* barra in alto in vetro fumé, perla e scheda attiva in salvia */
+[data-skin="vetro"] #topbar { background: linear-gradient(180deg, rgba(29,34,31,.78), rgba(29,34,31,.40)); }
+[data-skin="vetro"] .tab-bead { background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0) 58%), var(--salvia); }
+[data-skin="vetro"] .tab-bead::after { background: var(--salvia); opacity: .45; }
+[data-skin="vetro"] .tab.active { color: #c9dfc2; }
+[data-skin="vetro"] .tab.active svg { color: #1d2a1d; }
+[data-skin="vetro"] body::after { background: radial-gradient(60% 75% at 50% 100%, var(--salvia), transparent 70%); }
+[data-skin="vetro"] .dev-group .dev-group-ico { background: rgba(255,255,255,.12); color: var(--fg); }
+[data-skin="vetro"] .dev-back { color: var(--salvia); }
+
+[data-skin="vetro"] .skin-opt.is-active { border-color: var(--salvia); box-shadow: 0 0 0 3px rgba(169,199,161,.28); }
+
+/* quadrante del termostato: arco dal salvia alla sabbia */
+[data-skin="vetro"] .ot-dial-knob { stroke: #1d221f; }
+
+/* schermi senza sfocatura (o con "Riduci trasparenza"): vetro più pieno */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-skin="vetro"] .sheet, [data-skin="vetro"] .state-banner { background: #2a312c; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-skin="vetro"] .sheet, [data-skin="vetro"] .state-banner { background: #2a312c; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
 @media (max-width: 520px) {
   .skin-prev { aspect-ratio: 1 / 1; }
 }
@@ -443,6 +642,7 @@
 [data-skin="lume"]   { --brand: #8fc1ff; }
 [data-skin="giorno"] { --brand: #1d6b52; --brand-2: #2f8a6b; }
 [data-skin="ottone"] { --brand: #c9a45c; --brand-2: #e2c48a; }
+[data-skin="vetro"]  { --brand: #a9c7a1; --brand-2: #dccf9c; }
 
 /* ============================================================
    STRUTTURA DELLA HOME (js/ottone.js) — uguale per tutti gli aspetti;
