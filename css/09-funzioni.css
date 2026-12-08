@@ -1866,3 +1866,24 @@ body.ro .qa-btn {
 .shutter-card, .setting-row { -webkit-tap-highlight-color: transparent; }
 .barra-premuta { transform: scale(.985); filter: brightness(1.12); transition: transform .08s ease, filter .08s ease; }
 @media (prefers-reduced-motion: reduce) { .barra-premuta { transform: none; } }
+
+/* ---- Campi orario e data su iPhone ----
+   Safari dà ai campi nativi una larghezza minima propria: senza
+   queste regole escono dal bordo destro e il testo resta centrato. */
+.fld { min-width: 0; }
+.fld input[type="time"], .fld input[type="date"],
+.fld input[type="text"], .fld input[type="number"], .fld select {
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.fld input[type="time"], .fld input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 46px;
+  line-height: 1.4;
+  text-align: left;
+}
+.fld input[type="time"]::-webkit-date-and-time-value,
+.fld input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
