@@ -354,6 +354,7 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 .inter span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
 .inter input:checked + span { background: var(--accent); }
 .tassello .inter input:checked + span { background: rgba(0, 0, 0, .72); }
+.tassello.on .inter span { background: rgba(0, 0, 0, .22); }
 .inter input:checked + span::after { transform: translateX(20px); }
 .inter input:focus-visible + span { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .inter input:disabled + span { opacity: .5; }

@@ -347,11 +347,16 @@ function segnaCam(evento) {
   mem.set('ui_cam_last', JSON.stringify(log));
 }
 
-/* Condizionatore: l'ultimo comando mandato da questo telefono (vale 24 ore), non uno stato letto dall'apparecchio */
+/* Condizionatore: l'ultimo comando mandato da questo telefono, non uno stato letto dall'apparecchio */
 function clima() {
   const rec = mem.json('ui_clima_last', null);
-  if (rec && Date.now() - rec.ts < 24 * 3600e3) return { on: !!rec.on, ts: rec.ts };
-  return { on: false, ts: null };
+  return rec && rec.ts ? { on: !!rec.on, ts: rec.ts } : { on: false, ts: null };
+}
+function quandoClima(ts) {
+  const d = new Date(ts), oggi = new Date();
+  if (d.toDateString() === oggi.toDateString()) return `alle ${ora(ts)}`;
+  if (d.toDateString() === new Date(Date.now() - 864e5).toDateString()) return `ieri alle ${ora(ts)}`;
+  return `il ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${ora(ts)}`;
 }
 function segnaClima(evento) {
   if (evento !== 'accendi_clima' && evento !== 'spegni_clima') return;
@@ -538,12 +543,12 @@ function vistaCasa() {
       <span class="meteo-vai" aria-hidden="true">${ico('chevron')}</span>
     </section>
     <div class="minis" style="grid-area:small">${mini('set_vacanza', 'vacanza', 'Vacanza', 'plane')}${mini('set_override', 'override', 'Override', 'shield')}</div>
-${(() => { const c = clima(), [bg, ink] = TONI.blu; return `<section class="tassello clima${c.on ? ' on' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
+${(() => { const c = clima(), [bg, ink] = TONI[c.on ? 'blu' : 'corallo']; return `<section class="tassello clima${c.ts ? ' on' : ''}${c.on ? ' acceso' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
       <div class="capo"><span class="clima-ico" aria-hidden="true">${ico('snow')}</span><div><h2>Condizionatore</h2><p>Clima</p></div>
         <label class="inter"><input type="checkbox" data-climaint ${c.on ? 'checked' : ''} ${dis} aria-label="Condizionatore"><span></span></label></div>
       <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${c.on ? 'Acceso' : 'Spento'}</b>
         ${c.ts ? '' : `<button type="button" class="piede-btn" data-clima="spegni_clima" ${dis}>Manda «spegni»</button>`}
-        <small>${c.ts ? `${c.on ? 'Accensione inviata' : 'Spegnimento inviato'} alle ${ora(c.ts)}` : 'Nessun comando nelle ultime 24 ore'}</small></div>
+        <small>${c.ts ? `${c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}` : 'Nessun comando mandato da questo telefono'}</small></div>
     </section>`; })()}
   </div>`;
 }
