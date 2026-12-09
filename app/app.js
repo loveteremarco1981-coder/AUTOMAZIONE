@@ -543,7 +543,7 @@ function vistaCasa() {
       <span class="meteo-vai" aria-hidden="true">${ico('chevron')}</span>
     </section>
     <div class="minis" style="grid-area:small">${mini('set_vacanza', 'vacanza', 'Vacanza', 'plane')}${mini('set_override', 'override', 'Override', 'shield')}</div>
-${(() => { const c = clima(), [bg, ink] = TONI[c.on ? 'blu' : 'corallo']; return `<section class="tassello clima${c.ts ? ' on' : ''}${c.on ? ' acceso' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
+${(() => { const c = clima(), [bg, ink] = TONI.blu; return `<section class="tassello clima${c.on ? ' on' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
       <div class="capo"><span class="clima-ico" aria-hidden="true">${ico('snow')}</span><div><h2>Condizionatore</h2><p>Clima</p></div>
         <label class="inter"><input type="checkbox" data-climaint ${c.on ? 'checked' : ''} ${dis} aria-label="Condizionatore"><span></span></label></div>
       <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${c.on ? 'Acceso' : 'Spento'}</b>
