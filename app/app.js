@@ -347,6 +347,17 @@ function segnaCam(evento) {
   mem.set('ui_cam_last', JSON.stringify(log));
 }
 
+/* Condizionatore: l'ultimo comando mandato da questo telefono (vale 24 ore), non uno stato letto dall'apparecchio */
+function clima() {
+  const rec = mem.json('ui_clima_last', null);
+  if (rec && Date.now() - rec.ts < 24 * 3600e3) return { on: !!rec.on, ts: rec.ts };
+  return { on: false, ts: null };
+}
+function segnaClima(evento) {
+  if (evento !== 'accendi_clima' && evento !== 'spegni_clima') return;
+  mem.set('ui_clima_last', JSON.stringify({ on: evento === 'accendi_clima', ts: Date.now() }));
+}
+
 /* Termostato di un piano: etichetta di stato */
 function statoZona(z, t) {
   if (!z) return ['ign', '—'];
@@ -527,10 +538,13 @@ function vistaCasa() {
       <span class="meteo-vai" aria-hidden="true">${ico('chevron')}</span>
     </section>
     <div class="minis" style="grid-area:small">${mini('set_vacanza', 'vacanza', 'Vacanza', 'plane')}${mini('set_override', 'override', 'Override', 'shield')}</div>
-    <section class="scheda clima" style="grid-area:ac">
-      <div class="capo"><div><h2>Condizionatore</h2><p>Accendi o spegni il clima</p></div></div>
-      <div class="pillole"><button type="button" data-clima="accendi_clima" ${dis}>${ico('power')}Accendi</button><button type="button" data-clima="spegni_clima" ${dis}>${ico('x')}Spegni</button></div>
-    </section>
+${(() => { const c = clima(), [bg, ink] = TONI.blu; return `<section class="tassello clima${c.on ? ' on' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
+      <div class="capo"><span class="clima-ico" aria-hidden="true">${ico('snow')}</span><div><h2>Condizionatore</h2><p>Clima</p></div>
+        <label class="inter"><input type="checkbox" data-climaint ${c.on ? 'checked' : ''} ${dis} aria-label="Condizionatore"><span></span></label></div>
+      <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${c.on ? 'Acceso' : 'Spento'}</b>
+        ${c.ts ? '' : `<button type="button" class="piede-btn" data-clima="spegni_clima" ${dis}>Manda «spegni»</button>`}
+        <small>${c.ts ? `${c.on ? 'Accensione inviata' : 'Spegnimento inviato'} alle ${ora(c.ts)}` : 'Nessun comando nelle ultime 24 ore'}</small></div>
+    </section>`; })()}
   </div>`;
 }
 
@@ -673,7 +687,7 @@ async function avviaScena(sc, soloPassi) {
     if (!r) return;                                  // senza rete o senza permesso: inutile continuare
     if (r.ok === false) { falliti.push(p); continue; }
     if (r.result && r.result.manuale) saltati++;
-    segnaCam(p.event);
+    segnaCam(p.event); segnaClima(p.event);
     if (p.event === 'alza_tutto') segnaTapparella('up');
     if (p.event === 'abbassa_tutto') segnaTapparella('down');
     if (p.event === 'piante') segnaTapparella('piante');
@@ -831,7 +845,10 @@ document.addEventListener('click', e => {
 
   if (d.clima) {
     tic();
-    occupato(b, () => invia(d.clima, null, d.clima === 'accendi_clima' ? 'Condizionatore: accensione inviata' : 'Condizionatore: spegnimento inviato', () => b.click()));
+    occupato(b, async () => {
+      const r = await invia(d.clima, null, d.clima === 'accendi_clima' ? 'Condizionatore: accensione inviata' : 'Condizionatore: spegnimento inviato', () => b.click());
+      if (r) { segnaClima(d.clima); disegna(); }
+    });
     return;
   }
 
@@ -878,6 +895,16 @@ document.addEventListener('click', e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.id === 'imp-io') { el.value ? mem.set('ui_io', el.value) : mem.del('ui_io'); toast('Salvato', 'ok', 1400); return; }
+
+  if ('climaint' in el.dataset) {
+    const on = el.checked, ev = on ? 'accendi_clima' : 'spegni_clima';
+    tic(); el.disabled = true;
+    const r = await invia(ev, null, on ? 'Condizionatore: accensione inviata' : 'Condizionatore: spegnimento inviato');
+    el.disabled = false;
+    if (!r) { el.checked = !on; return; }
+    segnaClima(ev); disegna();
+    return;
+  }
 
   if (el.dataset.cam) {
     const on = el.checked, ev = `ezviz_${el.dataset.cam === 'int' ? 'interne' : 'esterne'}_${on ? 'on' : 'off'}`;
