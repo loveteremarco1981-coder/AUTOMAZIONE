@@ -247,17 +247,19 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 
 /* ---------- griglie ---------- */
 .griglia { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.griglia.scene, .griglia.persone { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .griglia.casa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "big big" "light light" "t1 t2" "wx wx" "small small" "ac ac"; }
 .griglia.casa.senza-risc { grid-template-areas: "light light" "t1 t2" "wx wx" "small small" "ac ac"; }
 @container finestra (min-width: 640px) {
   .griglia.casa { grid-template-areas: "light light" "big t1" "big t2" "wx small" "ac ac"; }
   .griglia.casa.senza-risc { grid-template-areas: "light light" "t1 t2" "wx small" "ac ac"; }
-  .griglia.scene, .griglia.persone, .griglia.imp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .griglia.imp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .griglia.persone { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container finestra (min-width: 920px) {
   .griglia.casa { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "big light light" "big t1 t2" "wx small small" "ac ac ac"; }
   .griglia.scene { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .griglia.persone { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .griglia.persone { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .scheletro { min-height: 150px; animation: vivo 1.6s ease-in-out infinite; }
 .vuoto { padding: 28px 18px; text-align: center; color: var(--muted); }
@@ -370,26 +372,33 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 .mini small { text-align: center; font-size: 12px; font-weight: 600; }
 
 /* ---------- scene ---------- */
-.scena { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 210px; padding: 18px; border: 0; text-align: left; transition: transform .15s ease; }
-.scena-ico { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 14px; border-radius: 18px; }
-.scena-ico svg { width: 28px; height: 28px; stroke-width: 1.8; }
-.scena > b { font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
-.scena > .muto { font-size: 13.5px; }
-.passi { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
-.passi span { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
-.passi i { width: 6px; height: 6px; margin-top: 6px; flex: none; border-radius: 50%; background: var(--accent-text); }
-.scena-vai { margin-top: auto; padding-top: 14px; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
+.scena { align-items: stretch; gap: 0; min-height: 250px; border: 0; font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease; }
+.scena:disabled { opacity: .6; cursor: default; }
+.scena .capo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.scena-nome { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; }
+.scena-sub { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; opacity: .8; }
+.conta { display: grid; place-items: center; min-width: 28px; height: 28px; flex: none; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 13px; font-weight: 600; }
+.scena .tass-ico { min-height: 76px; }
+.passi { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.passi span { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; font-weight: 600; line-height: 1.25; }
+.passi i { width: 5px; height: 5px; margin-top: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .7; }
+.tassello.on.scena .piede { justify-content: center; margin-top: auto; background: rgba(0, 0, 0, .72); color: #fff; }
+.scena .piede svg { fill: currentColor; }
 
 /* ---------- persone ---------- */
-.persona { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; align-items: center; padding: 16px; }
-.avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--card2); font-size: 22px; font-weight: 600; color: var(--muted); }
-.persona.dentro .avatar { background: var(--accent); color: var(--on-accent); }
-.persona-txt { display: flex; flex-direction: column; min-width: 0; }
-.persona-txt b { font-size: 17px; font-weight: 600; }
-.persona-txt span { font-size: 13.5px; }
-.persona-txt small { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: var(--muted); }
-.persona-txt small svg { width: 13px; height: 13px; }
-.persona .pillole { grid-column: 1 / -1; }
+.persona { min-height: 236px; }
+.persona h2 { overflow-wrap: anywhere; }
+.targa { flex: none; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.avatar { display: grid; place-items: center; width: 76px; height: 76px; margin: auto; border-radius: 50%; background: rgba(255, 255, 255, .38); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .45); font-size: 32px; font-weight: 600; color: inherit; }
+.persona.fuori .avatar { background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .18); opacity: .8; }
+.rete { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; font-size: 11.5px; font-weight: 600; opacity: .85; }
+.rete.no { opacity: .6; }
+.rete svg { width: 14px; height: 14px; flex: none; }
+.scelta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 18px; background: rgba(255, 255, 255, .32); }
+.scelta button { min-height: 40px; border: 0; border-radius: 14px; background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: transform .15s ease, background .25s ease; }
+.scelta button.on { background: rgba(0, 0, 0, .72); color: #fff; }
+.scelta button:active { transform: scale(.96); }
+.scelta button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* ---------- log ---------- */
 .cerca { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line2); }

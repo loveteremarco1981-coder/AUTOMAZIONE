@@ -655,11 +655,13 @@ function vistaScene() {
   return `<h1 class="titolo">Scene</h1><p class="sotto">Un tocco manda tutti i comandi della scena.</p>
     <div class="griglia scene">${lista.map((sc, i) => {
       const [bg, ink] = TONI[TONO_SCENA[sc.tone] || 'verde'];
-      return `<button type="button" class="scheda scena" data-scena="${i}" ${solaLettura() ? 'disabled' : ''}>
-        <span class="scena-ico" style="background:${bg};color:${ink}" aria-hidden="true">${ico(sc.icon || 'play')}</span>
-        <b>${esc(sc.label)}</b><span class="muto">${esc(sc.sub || '')}</span>
-        <span class="passi">${(sc.steps || []).slice(0, 5).map(p => `<span><i aria-hidden="true"></i>${esc(PASSI[p.event] || p.event)}</span>`).join('')}</span>
-        <span class="scena-vai">Tocca per avviare</span></button>`;
+      const passi = (sc.steps || []).slice(0, 5);
+      return `<button type="button" class="tassello on scena" data-scena="${i}" style="--bg:${bg};--ink-tono:${ink}" ${solaLettura() ? 'disabled' : ''}>
+        <span class="capo"><span><b class="scena-nome">${esc(sc.label)}</b><span class="scena-sub">${esc(sc.sub || '')}</span></span>
+          <span class="conta">${passi.length}</span></span>
+        <span class="tass-ico" aria-hidden="true">${ico(sc.icon || 'play')}</span>
+        <span class="passi">${passi.map(p => `<span><i aria-hidden="true"></i>${esc(PASSI[p.event] || p.event)}</span>`).join('')}</span>
+        <span class="piede">${ico('play')}<b>Avvia</b></span></button>`;
     }).join('')}</div>`;
 }
 async function avviaScena(sc, soloPassi) {
@@ -689,15 +691,16 @@ function vistaPersone() {
   return `<h1 class="titolo">Persone</h1><p class="sotto">${dentro} su ${lista.length} in casa${S.m.outPending && S.m.outPending.pending ? ' · un’uscita è in attesa di conferma' : ''}</p>
     <div class="griglia persone">${lista.map(p => {
       const t = /(\d{1,2}:\d{2})/.exec(String(p.lastSeen || ''));
-      return `<section class="scheda persona${p.onlineSmart ? ' dentro' : ''}">
+      const dentro = !!p.onlineSmart, [bg, ink] = TONI[dentro ? 'verde' : 'corallo'];
+      return `<section class="tassello on persona ${dentro ? 'dentro' : 'fuori'}" style="--bg:${bg};--ink-tono:${ink}">
+        <div class="capo"><div><h2>${esc(cap(p.name))}</h2><p>${dentro ? 'In casa' : 'Fuori'}${t ? ` dalle ${t[1]}` : ''}</p></div>
+          <span class="targa">${dentro ? 'IN' : 'OUT'}</span></div>
         <span class="avatar" aria-hidden="true">${esc(String(p.name || '?').charAt(0).toUpperCase())}</span>
-        <div class="persona-txt"><b>${esc(cap(p.name))}</b>
-          <span>${p.onlineSmart ? 'In casa' : 'Fuori'}${t ? ` dalle ${t[1]}` : ''}</span>
-          <small>${ico('wifi')}${p.wifiOnline ? 'Wi‑Fi di casa collegato' : 'Wi‑Fi di casa non collegato'}</small></div>
-        ${solaLettura() ? '' : `<div class="pillole"><button type="button" class="${p.onlineSmart ? 'on' : ''}" data-forza="force_in" data-nome="${esc(p.name)}">In casa</button><button type="button" class="${p.onlineSmart ? '' : 'on'}" data-forza="force_out" data-nome="${esc(p.name)}">Fuori</button></div>`}
+        <small class="rete${p.wifiOnline ? '' : ' no'}">${ico('wifi')}${p.wifiOnline ? 'Wi‑Fi collegato' : 'Wi‑Fi non collegato'}</small>
+        ${solaLettura() ? '' : `<div class="scelta" role="group" aria-label="Correggi la presenza di ${esc(cap(p.name))}"><button type="button" class="${dentro ? 'on' : ''}" data-forza="force_in" data-nome="${esc(p.name)}" aria-pressed="${dentro}">In</button><button type="button" class="${dentro ? '' : 'on'}" data-forza="force_out" data-nome="${esc(p.name)}" aria-pressed="${!dentro}">Out</button></div>`}
       </section>`;
     }).join('')}</div>
-    <p class="nota sinistra">I pulsanti correggono a mano la presenza: «Fuori» sull’ultima persona fa partire subito le azioni di casa vuota.</p>`;
+    <p class="nota sinistra">«In» e «Out» correggono a mano la presenza: «Out» sull’ultima persona fa partire subito le azioni di casa vuota.</p>`;
 }
 
 /* ---------- Log ---------- */
