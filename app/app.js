@@ -138,6 +138,7 @@ const PASSI = {
   ezviz_interne_on: 'Accende le cam interne', ezviz_interne_off: 'Spegne le cam interne',
   ezviz_esterne_on: 'Accende le cam esterne', ezviz_esterne_off: 'Spegne le cam esterne',
   accendi_clima: 'Accende il condizionatore', spegni_clima: 'Spegne il condizionatore',
+  clima_inverno: 'Condizionatore in inverno (caldo)', clima_estate: 'Condizionatore in estate (freddo)',
 };
 const solaLettura = () => !!(S.m && S.m.role === 'ro');
 const termo = () => (S.m && S.m.termostato && S.m.termostato.zone ? S.m.termostato : null);
@@ -347,10 +348,13 @@ function segnaCam(evento) {
   mem.set('ui_cam_last', JSON.stringify(log));
 }
 
-/* Condizionatore: l'ultimo comando mandato da questo telefono, non uno stato letto dall'apparecchio */
+/* Condizionatore: l'ultimo comando mandato da questo telefono, non uno stato letto dall'apparecchio.
+   modo: 'inverno' (riscaldamento), 'estate' (raffreddamento) oppure '' se acceso senza stagione */
+const CLIMA_EVENTI = { clima_inverno: 'inverno', clima_estate: 'estate', accendi_clima: '', spegni_clima: null };
+const CLIMA_TXT = { clima_inverno: 'Condizionatore: inverno inviato', clima_estate: 'Condizionatore: estate inviato', accendi_clima: 'Condizionatore: accensione inviata', spegni_clima: 'Condizionatore: spegnimento inviato' };
 function clima() {
   const rec = mem.json('ui_clima_last', null);
-  return rec && rec.ts ? { on: !!rec.on, ts: rec.ts } : { on: false, ts: null };
+  return rec && rec.ts ? { on: !!rec.on, modo: rec.on ? (rec.modo || '') : '', ts: rec.ts } : { on: false, modo: '', ts: null };
 }
 function quandoClima(ts) {
   const d = new Date(ts), oggi = new Date();
@@ -359,8 +363,9 @@ function quandoClima(ts) {
   return `il ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${ora(ts)}`;
 }
 function segnaClima(evento) {
-  if (evento !== 'accendi_clima' && evento !== 'spegni_clima') return;
-  mem.set('ui_clima_last', JSON.stringify({ on: evento === 'accendi_clima', ts: Date.now() }));
+  if (!(evento in CLIMA_EVENTI)) return;
+  const modo = CLIMA_EVENTI[evento];
+  mem.set('ui_clima_last', JSON.stringify({ on: modo !== null, modo: modo || '', ts: Date.now() }));
 }
 
 /* Termostato di un piano: etichetta di stato */
@@ -543,11 +548,14 @@ function vistaCasa() {
       <span class="meteo-vai" aria-hidden="true">${ico('chevron')}</span>
     </section>
     <div class="minis" style="grid-area:small">${mini('set_vacanza', 'vacanza', 'Vacanza', 'plane')}${mini('set_override', 'override', 'Override', 'shield')}</div>
-${(() => { const c = clima(), [bg, ink] = TONI.blu; return `<section class="tassello clima${c.on ? ' on' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
-      <div class="capo"><span class="clima-ico" aria-hidden="true">${ico('snow')}</span><div><h2>Condizionatore</h2><p>Clima</p></div>
-        <label class="inter"><input type="checkbox" data-climaint ${c.on ? 'checked' : ''} ${dis} aria-label="Condizionatore"><span></span></label></div>
-      <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${c.on ? 'Acceso' : 'Spento'}</b>
-        ${c.ts ? '' : `<button type="button" class="piede-btn" data-clima="spegni_clima" ${dis}>Manda «spegni»</button>`}
+${(() => {
+      const c = clima(), [bg, ink] = TONI[c.modo === 'inverno' ? 'ambra' : 'blu'];
+      const stato = !c.on ? 'Spento' : c.modo === 'inverno' ? 'Acceso · inverno' : c.modo === 'estate' ? 'Acceso · estate' : 'Acceso';
+      const voce = (ev, nome, icona, attivo) => `<button type="button" class="${attivo ? 'on' : ''}" data-clima="${ev}" aria-pressed="${attivo}" ${dis}>${ico(icona)}${nome}</button>`;
+      return `<section class="tassello clima${c.on ? ' on' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
+      <div class="capo"><span class="clima-ico" aria-hidden="true">${ico(c.modo === 'inverno' ? 'sun' : 'snow')}</span><div><h2>Condizionatore</h2><p>Piano terzo e quarto</p></div></div>
+      <div class="scelta tre" role="group" aria-label="Condizionatore">${voce('clima_inverno', 'Inverno', 'sun', c.on && c.modo === 'inverno')}${voce('clima_estate', 'Estate', 'snow', c.on && c.modo === 'estate')}${voce('spegni_clima', 'Spento', 'power', !c.on && !!c.ts)}</div>
+      <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${stato}</b>
         <small>${c.ts ? `${c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}` : 'Nessun comando mandato da questo telefono'}</small></div>
     </section>`; })()}
   </div>`;
@@ -851,7 +859,7 @@ document.addEventListener('click', e => {
   if (d.clima) {
     tic();
     occupato(b, async () => {
-      const r = await invia(d.clima, null, d.clima === 'accendi_clima' ? 'Condizionatore: accensione inviata' : 'Condizionatore: spegnimento inviato', () => b.click());
+      const r = await invia(d.clima, null, CLIMA_TXT[d.clima] || 'Comando inviato', () => b.click());
       if (r) { segnaClima(d.clima); disegna(); }
     });
     return;
@@ -900,16 +908,6 @@ document.addEventListener('click', e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.id === 'imp-io') { el.value ? mem.set('ui_io', el.value) : mem.del('ui_io'); toast('Salvato', 'ok', 1400); return; }
-
-  if ('climaint' in el.dataset) {
-    const on = el.checked, ev = on ? 'accendi_clima' : 'spegni_clima';
-    tic(); el.disabled = true;
-    const r = await invia(ev, null, on ? 'Condizionatore: accensione inviata' : 'Condizionatore: spegnimento inviato');
-    el.disabled = false;
-    if (!r) { el.checked = !on; return; }
-    segnaClima(ev); disegna();
-    return;
-  }
 
   if (el.dataset.cam) {
     const on = el.checked, ev = `ezviz_${el.dataset.cam === 'int' ? 'interne' : 'esterne'}_${on ? 'on' : 'off'}`;

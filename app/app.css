@@ -407,6 +407,12 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 .scelta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 18px; background: rgba(255, 255, 255, .32); }
 .scelta button { min-height: 40px; border: 0; border-radius: 14px; background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: transform .15s ease, background .25s ease; }
 .scelta button.on { background: rgba(0, 0, 0, .72); color: #fff; }
+.scelta.tre { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.scelta.tre button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; }
+.scelta.tre svg { width: 16px; height: 16px; flex: none; }
+.tassello:not(.on) > .scelta { background: var(--well); }
+.tassello:not(.on) > .scelta button.on { background: var(--ink); color: var(--glass-solid); }
+.scelta button:disabled { opacity: .55; cursor: default; }
 .scelta button:active { transform: scale(.96); }
 .scelta button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
