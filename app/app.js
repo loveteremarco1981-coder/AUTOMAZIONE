@@ -391,7 +391,7 @@ function autoClimaHtml(dis) {
   else if (!k.auto) nota = 'Spento: il condizionatore si comanda solo a mano.';
   else if (k.sospeso) nota = `Sospeso: ${k.sospeso === 'override' ? 'Override' : 'Vacanza'} attivo, l’automatico non manda comandi.`;
   else {
-    const pezzi = [k.temp != null ? `${k.fonte === 'esterna' ? 'Fuori' : 'In casa'} ${num(k.temp)}°` : 'Temperatura non disponibile'];
+    const pezzi = [k.temp != null ? `${k.fonte === 'esterna' ? 'Fuori' : 'In casa'} ${num(k.temp)}°` : 'Temperatura di casa non ricevuta: l’Auto non accende'];
     if (k.blocco) pezzi.push('spento a mano: riparte dopo la prossima uscita');
     else if (k.pre) pezzi.push('acceso prima del rientro');
     else if (k.rientriOggi && k.rientriOggi.length) pezzi.push(`rientro abituale oggi ${k.rientriOggi.join(', ')}`);
