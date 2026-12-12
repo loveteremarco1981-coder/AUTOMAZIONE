@@ -359,6 +359,24 @@ function clima() {
   const rec = mem.json('ui_clima_last', null);
   return rec && rec.ts ? { on: !!rec.on, modo: rec.on ? (rec.modo || '') : '', ts: rec.ts, da: '' } : { on: false, modo: '', ts: null, da: '' };
 }
+const climaStato = c => (!c.on ? 'Spento' : c.modo === 'inverno' ? 'Acceso · inverno' : c.modo === 'estate' ? 'Acceso · estate' : 'Acceso');
+/* Comandi del condizionatore: si aprono in un foglio toccando la scheda, così la pagina Casa resta pulita */
+function climaFoglioHtml() {
+  const c = clima(), dis = solaLettura() ? 'disabled' : '';
+  const voce = (ev, nome, icona, attivo) => `<button type="button" class="${attivo ? 'on' : ''}" data-clima="${ev}" aria-pressed="${attivo}" ${dis}>${ico(icona)}${nome}</button>`;
+  return `<div class="foglio-clima">
+    <div class="scelta tre" role="group" aria-label="Condizionatore">${voce('clima_inverno', 'Inverno', 'sun', c.on && c.modo === 'inverno')}${voce('clima_estate', 'Estate', 'snow', c.on && c.modo === 'estate')}${voce('spegni_clima', 'Spento', 'power', !c.on && !!c.ts)}</div>
+    <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${climaStato(c)}</b>
+      <small>${c.ts ? `${c.da === 'uscita' ? 'Spento all’uscita di casa' : c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}${c.da === 'auto' ? ' · automatico' : ''}` : 'Nessun comando finora'}</small></div>
+    ${autoClimaHtml(dis)}
+  </div>`;
+}
+function apriClima() { tic(); S.foglioClima = true; apriFoglio('Condizionatore', climaFoglioHtml()); }
+function aggiornaFoglioClima() {
+  const f = $('#foglio'), corpo = $('#foglio-corpo');
+  if (!S.foglioClima || !f || f.hidden || !corpo || !$('.foglio-clima', corpo)) { S.foglioClima = false; return; }
+  corpo.innerHTML = climaFoglioHtml();
+}
 /* Riquadro "Auto" del condizionatore: levetta e le due soglie decise dall'utente */
 function autoClimaHtml(dis) {
   const k = S.m && S.m.clima;
@@ -451,6 +469,7 @@ function disegnaAvvisi() {
 
 function disegna() {
   disegnaTesta(); disegnaDock(); disegnaAvvisi();
+  if (S.foglioClima) aggiornaFoglioClima();
   const v = $('#vista'); if (!v || S.trascina) return;
   // non si ridisegna mentre stai scrivendo in un campo
   const att = document.activeElement;
@@ -578,15 +597,10 @@ function vistaCasa() {
     </section>
     <div class="minis" style="grid-area:small">${mini('set_vacanza', 'vacanza', 'Vacanza', 'plane')}${mini('set_override', 'override', 'Override', 'shield')}</div>
 ${(() => {
-      const c = clima(), [bg, ink] = TONI[c.modo === 'inverno' ? 'ambra' : 'blu'];
-      const stato = !c.on ? 'Spento' : c.modo === 'inverno' ? 'Acceso · inverno' : c.modo === 'estate' ? 'Acceso · estate' : 'Acceso';
-      const voce = (ev, nome, icona, attivo) => `<button type="button" class="${attivo ? 'on' : ''}" data-clima="${ev}" aria-pressed="${attivo}" ${dis}>${ico(icona)}${nome}</button>`;
-      return `<section class="tassello clima${c.on ? ' on' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}">
-      <div class="capo"><span class="clima-ico" aria-hidden="true">${ico(c.modo === 'inverno' ? 'sun' : 'snow')}</span><div><h2>Condizionatore</h2><p>Piano terzo e quarto</p></div></div>
-      <div class="scelta tre" role="group" aria-label="Condizionatore">${voce('clima_inverno', 'Inverno', 'sun', c.on && c.modo === 'inverno')}${voce('clima_estate', 'Estate', 'snow', c.on && c.modo === 'estate')}${voce('spegni_clima', 'Spento', 'power', !c.on && !!c.ts)}</div>
-      <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${stato}</b>
-        <small>${c.ts ? `${c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}${c.da === 'auto' ? ' · automatico' : ''}` : 'Nessun comando mandato da questo telefono'}</small></div>
-      ${autoClimaHtml(dis)}
+      const c = clima(), [bg, ink] = TONI[c.modo === 'inverno' ? 'ambra' : 'blu'], auto = !!(m.clima && m.clima.auto);
+      return `<section class="tassello clima${c.on ? ' on' : ''}" style="grid-area:ac;--bg:${bg};--ink-tono:${ink}" data-apri-clima role="button" tabindex="0" aria-label="Condizionatore: ${climaStato(c)}. Apri i comandi">
+      <div class="capo"><span class="clima-ico" aria-hidden="true">${ico(c.modo === 'inverno' ? 'sun' : 'snow')}</span><div><h2>Condizionatore</h2><p>${climaStato(c)}${auto ? ' · Auto' : ''}</p></div>
+        <span class="meteo-vai" aria-hidden="true">${ico('chevron')}</span></div>
     </section>`; })()}
   </div>`;
 }
@@ -640,6 +654,7 @@ const TEMPO = [[0, 'Sereno'], [1, 'Quasi sereno'], [2, 'Poco nuvoloso'], [3, 'Co
 const tempoTxt = c => { const n = parseInt(c, 10); if (isNaN(n)) return ''; return (TEMPO.find(x => n <= x[0]) || TEMPO[TEMPO.length - 1])[1]; };
 
 function apriFoglio(titolo, html) {
+  if (titolo !== 'Condizionatore') S.foglioClima = false;
   let f = $('#foglio');
   if (!f) {
     f = document.createElement('div'); f.id = 'foglio';
@@ -656,6 +671,7 @@ function apriFoglio(titolo, html) {
   setTimeout(() => $('[data-chiudi-foglio]', f).focus({ preventScroll: true }), 60);
 }
 function chiudiFoglio() {
+  S.foglioClima = false;
   const f = $('#foglio'); if (!f || f.hidden) return;
   f.classList.remove('in');
   document.body.classList.remove('foglio-aperto');
@@ -664,6 +680,7 @@ function chiudiFoglio() {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') chiudiFoglio();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('section[data-meteo]')) { e.preventDefault(); apriMeteo(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('section[data-apri-clima]')) { e.preventDefault(); apriClima(); }
 });
 
 async function apriMeteo() {
@@ -847,6 +864,7 @@ function vistaImp() {
    ============================================================ */
 document.addEventListener('click', e => {
   if (e.target.closest('[data-meteo]')) { apriMeteo(); return; }
+  if (e.target.closest('[data-apri-clima]')) { apriClima(); return; }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if ('chiudiFoglio' in d) { chiudiFoglio(); return; }
