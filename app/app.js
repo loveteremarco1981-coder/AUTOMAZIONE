@@ -671,8 +671,25 @@ function apriFoglio(titolo, html) {
   requestAnimationFrame(() => f.classList.add('in'));
   setTimeout(() => $('[data-chiudi-foglio]', f).focus({ preventScroll: true }), 60);
 }
+/* Conferma prima di attivare Override o Vacanza: un tocco per sbaglio non deve fermare la casa */
+const CONFERME = {
+  set_override: ['Attivare Override?', 'Sospende tutte le automazioni finché non lo spegni: tapparelle, telecamere, termostati e Auto clima restano fermi. I comandi a mano continuano a funzionare.', 'Attiva Override'],
+  set_vacanza: ['Attivare Vacanza?', 'Modalità assenza finché non la spegni: le tapparelle seguono il programma vacanza, niente accensioni anticipate, Auto clima fermo.', 'Attiva Vacanza']
+};
+let _conferma = null;
+function chiediConferma(ev) {
+  const c = CONFERME[ev]; if (!c) return Promise.resolve(true);
+  if (_conferma) { _conferma(false); _conferma = null; }
+  return new Promise(risolvi => {
+    apriFoglio(c[0], `<div class="conferma"><p>${c[1]}</p><div class="conferma-tasti"><button type="button" class="btn" data-conferma="no">Annulla</button><button type="button" class="btn pieno" data-conferma="si">${c[2]}</button></div></div>`);
+    _conferma = risolvi;
+  });
+}
+function rispondiConferma(si) { const r = _conferma; _conferma = null; if (r) { chiudiFoglio(); r(si); } }
+
 function chiudiFoglio() {
   S.foglioClima = false;
+  if (_conferma) { const r = _conferma; _conferma = null; r(false); }
   const f = $('#foglio'); if (!f || f.hidden) return;
   f.classList.remove('in');
   document.body.classList.remove('foglio-aperto');
@@ -866,7 +883,7 @@ function vistaImp() {
 /* ============================================================
    TOCCHI
    ============================================================ */
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   if (e.target.closest('[data-meteo]')) { apriMeteo(); return; }
   if (e.target.closest('[data-apri-clima]')) { apriClima(); return; }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -935,9 +952,12 @@ document.addEventListener('click', e => {
     return;
   }
 
+  if (d.conferma) { tic(); rispondiConferma(d.conferma === 'si'); return; }
+
   if (d.inter) {
     tic();
     const prossimo = d.on !== 'true';
+    if (prossimo && !(await chiediConferma(d.inter))) return;
     occupato(b, async () => {
       const r = await comando(d.inter, { value: String(prossimo) });
       if (!r) return;
@@ -1003,7 +1023,9 @@ document.addEventListener('change', async e => {
 
   if (el.dataset.imp) {
     const on = el.checked, ev = el.dataset.imp;
-    tic(); el.disabled = true;
+    tic();
+    if (on && CONFERME[ev] && !(await chiediConferma(ev))) { el.checked = false; return; }
+    el.disabled = true;
     const r = ev === 'manuale' ? await comando('set_termostato', { manuale: on ? '1' : '0' }) : await comando(ev, { value: String(on) });
     el.disabled = false;
     if (!r || r.ok === false) { el.checked = !on; if (r) toast(`${el.dataset.nome}: lo script non ha registrato la modifica.`, 'err', 3200); return; }

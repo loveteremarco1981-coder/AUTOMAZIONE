@@ -363,6 +363,9 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 .foglio-clima { display: grid; gap: 12px; }
 .foglio-clima .scelta { background: var(--well); }
 .foglio-clima .scelta button.on { background: var(--ink); color: var(--glass-solid); }
+.conferma p { margin: 0 0 18px; font-size: 15px; line-height: 1.45; color: var(--ink2, inherit); }
+.conferma-tasti { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.conferma-tasti .btn { height: 48px; }
 .piede-btn { margin-left: auto; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--well); color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .piede-btn:active { transform: scale(.96); }
 
