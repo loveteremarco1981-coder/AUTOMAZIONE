@@ -389,6 +389,7 @@ function autoClimaHtml(dis) {
   let nota;
   if (!k.attivo) nota = 'Da attivare una volta in Apps Script: esegui «attivaAutoClima».';
   else if (!k.auto) nota = 'Spento: il condizionatore si comanda solo a mano.';
+  else if (k.sospeso) nota = `Sospeso: ${k.sospeso === 'override' ? 'Override' : 'Vacanza'} attivo, l’automatico non manda comandi.`;
   else {
     const pezzi = [k.temp != null ? `${k.fonte === 'esterna' ? 'Fuori' : 'In casa'} ${num(k.temp)}°` : 'Temperatura non disponibile'];
     if (k.blocco) pezzi.push('spento a mano: riparte dopo la prossima uscita');
@@ -825,6 +826,9 @@ function vistaImp() {
       ${riga('shutter', 'Escludi tapparelle', 'Blocca solo i movimenti automatici', inter('set_shutters_excluded', m.shuttersExcluded, 'Escludi tapparelle'))}
       ${riga('plane', 'Vacanza', 'Modalità assenza', inter('set_vacanza', m.vacanza, 'Vacanza'))}
       ${riga('shield', 'Override', 'Sospende tutte le automazioni', inter('set_override', m.override, 'Override'))}
+      ${m.clima
+        ? riga('snow', 'Auto clima', m.clima.sospeso ? `Sospeso: ${m.clima.sospeso === 'override' ? 'Override' : 'Vacanza'} attivo` : m.clima.auto ? `Attivo: caldo sotto ${num(m.clima.caldo)}°, freddo sopra ${num(m.clima.freddo)}°` : 'Spento: il condizionatore si comanda solo a mano', `<label class="inter"><input type="checkbox" data-autoclima ${m.clima.auto ? 'checked' : ''} ${dis} aria-label="Auto clima"><span></span></label>`)
+        : riga('snow', 'Auto clima', 'Non ancora disponibile: in Apps Script manca il file 34.autoclima o la «Nuova versione»', '<label class="inter"><input type="checkbox" disabled aria-label="Auto clima"><span></span></label>')}
       ${t ? riga('thermo', 'Termostati: gestione manuale', t.manuale ? 'Attiva: lo script non manda nessun comando ai termostati' : 'Spenta: lo script sceglie Comfort o Ridotta', inter('manuale', t.manuale, 'Gestione manuale')) : ''}
     </section>
 
