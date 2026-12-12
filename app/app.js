@@ -353,8 +353,37 @@ function segnaCam(evento) {
 const CLIMA_EVENTI = { clima_inverno: 'inverno', clima_estate: 'estate', accendi_clima: '', spegni_clima: null };
 const CLIMA_TXT = { clima_inverno: 'Condizionatore: inverno inviato', clima_estate: 'Condizionatore: estate inviato', accendi_clima: 'Condizionatore: accensione inviata', spegni_clima: 'Condizionatore: spegnimento inviato' };
 function clima() {
+  /* se lo script tiene il conto (auto clima installato) vale il suo, uguale su tutti i telefoni */
+  const sc = S.m && S.m.clima;
+  if (sc && sc.ts) return { on: !!sc.acceso, modo: sc.acceso === 'inverno' || sc.acceso === 'estate' ? sc.acceso : '', ts: sc.ts, da: sc.da || '' };
   const rec = mem.json('ui_clima_last', null);
-  return rec && rec.ts ? { on: !!rec.on, modo: rec.on ? (rec.modo || '') : '', ts: rec.ts } : { on: false, modo: '', ts: null };
+  return rec && rec.ts ? { on: !!rec.on, modo: rec.on ? (rec.modo || '') : '', ts: rec.ts, da: '' } : { on: false, modo: '', ts: null, da: '' };
+}
+/* Riquadro "Auto" del condizionatore: levetta e le due soglie decise dall'utente */
+function autoClimaHtml(dis) {
+  const k = S.m && S.m.clima;
+  if (!k) return '';
+  const lim = k.limiti || { caldo: [10, 24], freddo: [22, 35] };
+  const soglia = (campo, etichetta) => `<div class="soglia"><span>${etichetta}</span>
+      <div class="passi-num"><button type="button" data-soglia="${campo}" data-passo="-0.5" aria-label="${etichetta}: diminuisci" ${dis || k[campo] <= lim[campo][0] ? 'disabled' : ''}>−</button>
+      <b>${num(k[campo])}°</b>
+      <button type="button" data-soglia="${campo}" data-passo="0.5" aria-label="${etichetta}: aumenta" ${dis || k[campo] >= lim[campo][1] ? 'disabled' : ''}>+</button></div></div>`;
+  let nota;
+  if (!k.attivo) nota = 'Da attivare una volta in Apps Script: esegui «attivaAutoClima».';
+  else if (!k.auto) nota = 'Spento: il condizionatore si comanda solo a mano.';
+  else {
+    const pezzi = [k.temp != null ? `${k.fonte === 'esterna' ? 'Fuori' : 'In casa'} ${num(k.temp)}°` : 'Temperatura non disponibile'];
+    if (k.blocco) pezzi.push('spento a mano: riparte dopo la prossima uscita');
+    else if (k.pre) pezzi.push('acceso prima del rientro');
+    else if (k.rientriOggi && k.rientriOggi.length) pezzi.push(`rientro abituale oggi ${k.rientriOggi.join(', ')}`);
+    else pezzi.push('sto ancora imparando gli orari di rientro');
+    nota = pezzi.join(' · ');
+  }
+  return `<div class="auto-clima${k.auto ? ' attivo' : ''}">
+      <div class="auto-riga"><div><b>Auto</b><small>Accende da solo in base alle tue temperature</small></div>
+        <label class="inter"><input type="checkbox" data-autoclima ${k.auto ? 'checked' : ''} ${dis} aria-label="Auto clima"><span></span></label></div>
+      ${soglia('caldo', 'Caldo se sotto')}${soglia('freddo', 'Freddo se sopra')}
+      <p class="auto-nota">${esc(nota)}</p></div>`;
 }
 function quandoClima(ts) {
   const d = new Date(ts), oggi = new Date();
@@ -556,7 +585,8 @@ ${(() => {
       <div class="capo"><span class="clima-ico" aria-hidden="true">${ico(c.modo === 'inverno' ? 'sun' : 'snow')}</span><div><h2>Condizionatore</h2><p>Piano terzo e quarto</p></div></div>
       <div class="scelta tre" role="group" aria-label="Condizionatore">${voce('clima_inverno', 'Inverno', 'sun', c.on && c.modo === 'inverno')}${voce('clima_estate', 'Estate', 'snow', c.on && c.modo === 'estate')}${voce('spegni_clima', 'Spento', 'power', !c.on && !!c.ts)}</div>
       <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${stato}</b>
-        <small>${c.ts ? `${c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}` : 'Nessun comando mandato da questo telefono'}</small></div>
+        <small>${c.ts ? `${c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}${c.da === 'auto' ? ' · automatico' : ''}` : 'Nessun comando mandato da questo telefono'}</small></div>
+      ${autoClimaHtml(dis)}
     </section>`; })()}
   </div>`;
 }
@@ -856,11 +886,29 @@ document.addEventListener('click', e => {
     return;
   }
 
+  if (d.soglia && S.m && S.m.clima) {
+    const k = S.m.clima, campo = d.soglia, v = Math.round((Number(k[campo]) + Number(d.passo)) * 2) / 2;
+    const altro = campo === 'caldo' ? k.freddo : k.caldo;
+    if (Math.abs(altro - v) < 2 || (campo === 'caldo' ? v > altro : v < altro)) { toast('Tra le due soglie servono almeno 2 gradi.', 'err', 3200); return; }
+    tic();
+    occupato(b, async () => {
+      const r = await comando('set_autoclima', { [campo]: v });
+      if (!r || r.ok === false) { if (r) toast('Lo script non ha registrato la modifica.', 'err', 3200); return; }
+      S.m.clima = r.clima || Object.assign(k, { [campo]: v });
+      disegna();
+    });
+    return;
+  }
+
   if (d.clima) {
     tic();
     occupato(b, async () => {
       const r = await invia(d.clima, null, CLIMA_TXT[d.clima] || 'Comando inviato', () => b.click());
-      if (r) { segnaClima(d.clima); disegna(); }
+      if (r) {
+        segnaClima(d.clima);
+        if (S.m && S.m.clima) Object.assign(S.m.clima, { acceso: CLIMA_EVENTI[d.clima] === null ? '' : (CLIMA_EVENTI[d.clima] || 'on'), ts: Date.now(), da: 'app' });
+        disegna(); ricarica(1500);
+      }
     });
     return;
   }
@@ -916,6 +964,18 @@ document.addEventListener('change', async e => {
     el.disabled = false;
     if (!r) { el.checked = !on; return; }
     segnaCam(ev); disegna();
+    return;
+  }
+
+  if ('autoclima' in el.dataset) {
+    const on = el.checked;
+    tic(); el.disabled = true;
+    const r = await comando('set_autoclima', { value: String(on) });
+    el.disabled = false;
+    if (!r || r.ok === false) { el.checked = !on; if (r) toast('Auto clima: lo script non ha registrato la modifica.', 'err', 3200); return; }
+    if (r.clima) S.m.clima = r.clima; else if (S.m.clima) S.m.clima.auto = on;
+    toast(`Auto clima: ${on ? 'attivo' : 'spento'}`, 'ok');
+    disegna();
     return;
   }
 
