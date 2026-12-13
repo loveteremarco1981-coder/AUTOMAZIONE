@@ -245,6 +245,7 @@ async function carica(aMano) {
     if (negato(m)) { mostraBlocco(); return; }
     if (!m || m.ok === false) throw new Error((m && m.error) || 'risposta non valida');
     S.m = m;
+    if (S.climaAttesa && m.clima) Object.assign(m.clima, S.climaAttesa);   // una regolazione ancora in partenza non torna indietro
     mem.set('ui_last_model', JSON.stringify(m)); mem.set('ui_last_ts', String(Date.now()));
     rete(true);
     disegna();
@@ -682,6 +683,32 @@ function apriFoglio(titolo, html) {
   requestAnimationFrame(() => f.classList.add('in'));
   setTimeout(() => $('[data-chiudi-foglio]', f).focus({ preventScroll: true }), 60);
 }
+/* Soglie e orario dell'Auto clima: il numero cambia subito a ogni tocco, e allo script
+   parte una sola richiesta quando smetti di toccare (prima ogni tocco aspettava la risposta). */
+let _climaT = 0;
+function climaRegola(campo, valore) {
+  const k = S.m && S.m.clima; if (!k) return;
+  if (!S.climaPrima) S.climaPrima = { caldo: k.caldo, freddo: k.freddo, weekend: k.weekend };
+  S.climaAttesa = Object.assign(S.climaAttesa || {}, { [campo]: valore });
+  k[campo] = valore;
+  disegna();
+  clearTimeout(_climaT);
+  _climaT = setTimeout(async () => {
+    const inviati = S.climaAttesa, prima = S.climaPrima;
+    S.climaAttesa = null; S.climaPrima = null;
+    const r = await comando('set_autoclima', inviati);
+    if (S.climaAttesa) return;                       // nel frattempo hai toccato ancora: decide la prossima richiesta
+    if (!r || r.ok === false) {
+      if (S.m && S.m.clima) Object.assign(S.m.clima, prima);
+      if (r) toast('Lo script non ha registrato la modifica.', 'err', 3200);
+    } else {
+      if (r.clima) S.m.clima = r.clima;
+      toast('Salvato', 'ok', 1400);
+    }
+    disegna();
+  }, 900);
+}
+
 /* "Domani a che ora ti alzi?": la sera, aprendo l'app con l'Auto clima attivo, compare la domanda.
    La risposta va allo script, che il mattino dopo parte prima della sveglia più presto di casa. */
 const SVEGLIA_DALLE = 17;      // la domanda compare dalle 17:00
@@ -989,15 +1016,8 @@ document.addEventListener('click', async e => {
   }
 
   if (d.orario && S.m && S.m.clima) {
-    const kc = S.m.clima, [hh, mm] = String(kc[d.orario] || '10:00').split(':').map(Number);
-    const tot = hh * 60 + mm + Number(d.passo), nuovo = `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
-    tic();
-    occupato(b, async () => {
-      const r = await comando('set_autoclima', { [d.orario]: nuovo });
-      if (!r || r.ok === false) { if (r) toast('Lo script non ha registrato la modifica.', 'err', 3200); return; }
-      S.m.clima = r.clima || Object.assign(kc, { [d.orario]: nuovo });
-      disegna();
-    });
+    const kc = S.m.clima, lim = kc.limitiWeekend || ['05:00', '14:00'];
+    tic(); climaRegola(d.orario, svegliaPasso(String(kc[d.orario] || '10:00'), Number(d.passo), lim));
     return;
   }
 
@@ -1005,13 +1025,7 @@ document.addEventListener('click', async e => {
     const k = S.m.clima, campo = d.soglia, v = Math.round((Number(k[campo]) + Number(d.passo)) * 2) / 2;
     const altro = campo === 'caldo' ? k.freddo : k.caldo;
     if (Math.abs(altro - v) < 2 || (campo === 'caldo' ? v > altro : v < altro)) { toast('Tra le due soglie servono almeno 2 gradi.', 'err', 3200); return; }
-    tic();
-    occupato(b, async () => {
-      const r = await comando('set_autoclima', { [campo]: v });
-      if (!r || r.ok === false) { if (r) toast('Lo script non ha registrato la modifica.', 'err', 3200); return; }
-      S.m.clima = r.clima || Object.assign(k, { [campo]: v });
-      disegna();
-    });
+    tic(); climaRegola(campo, v);
     return;
   }
 
