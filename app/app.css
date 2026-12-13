@@ -404,6 +404,9 @@ button.valore.grande { min-width: 170px; height: 72px; padding: 0 14px; border-r
 @media (prefers-reduced-motion: reduce) { .rot-dentro, #rotella { transition: none; } }
 .piede-btn { flex: none; margin-left: 0; }
 .avviso .btn { height: 34px; padding: 0 14px; flex: none; }
+.avviso .chiudi { flex: none; width: 34px; height: 34px; margin-right: -8px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .6; cursor: pointer; }
+.avviso .chiudi svg { width: 15px; height: 15px; }
+.avviso .chiudi:hover { opacity: 1; }
 .conferma p { margin: 0 0 18px; font-size: 15px; line-height: 1.45; color: var(--ink2, inherit); }
 .conferma-tasti { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .conferma-tasti .btn { height: 48px; }
@@ -612,4 +615,6 @@ a.prev-giorno:focus-visible { outline: 2px solid currentColor; outline-offset: 2
 @media (max-width: 359px) {
   .testa-txt small { white-space: normal; line-height: 1.25; }
   .scena-nome { font-size: 17px; }
+  .seg button { padding: 0 8px; font-size: 12px; }
+  .capo h2 { overflow-wrap: anywhere; }
 }

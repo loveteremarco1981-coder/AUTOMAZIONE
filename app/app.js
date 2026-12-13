@@ -472,6 +472,53 @@ function disegnaDock() {
     `<button type="button" class="${S.vista === id ? 'on' : ''}" data-vista="${id}" ${S.vista === id ? 'aria-current="page"' : ''}>${ico(ic)}<span>${nome}</span>${id === 'log' && err ? '<i class="punto" aria-label="Ci sono errori"></i>' : ''}</button>`).join('');
 }
 
+// ---- Controlli dello script: comandi non riusciti, uscite notturne ignorate, crediti IFTTT ----
+const NOMI_EVENTO = {
+  alza_tutto: 'Alza tapparelle', abbassa_tutto: 'Abbassa tapparelle', piante: 'Posizione piante',
+  clima_inverno: 'Condizionatore inverno', clima_estate: 'Condizionatore estate', spegni_clima: 'Spegni condizionatore',
+  clima_p3_normale: 'Condizionatore 3° piano', off_termostato: 'Spegni termostati', eco_termostato: 'Ridotta termostati',
+  termostato_auto: 'Programma termostati', ezviz_interne_on: 'Accendi telecamere interne', ezviz_interne_off: 'Spegni telecamere interne',
+  ezviz_esterne_on: 'Accendi telecamere esterne', ezviz_esterne_off: 'Spegni telecamere esterne'
+};
+// quelli che si possono rimandare dall'app con un tocco
+const RIPROVABILI = ['alza_tutto', 'abbassa_tutto', 'piante', 'clima_inverno', 'clima_estate', 'spegni_clima', 'off_termostato', 'eco_termostato', 'termostato_auto', 'ezviz_interne_on', 'ezviz_interne_off', 'ezviz_esterne_on', 'ezviz_esterne_off'];
+function nomeEvento(e) { return NOMI_EVENTO[e] || String(e || '').replace(/_/g, ' '); }
+function vistiLeggi() { try { return JSON.parse(localStorage.getItem('ui_visti') || '[]') || []; } catch (_) { return []; } }
+function vistoSegna(id) { try { const v = vistiLeggi().filter(x => x !== id); v.push(id); localStorage.setItem('ui_visti', JSON.stringify(v.slice(-30))); } catch (_) {} if (!S.visti) S.visti = []; S.visti.push(id); }
+function visto(id) { return (S.visti || []).includes(id) || vistiLeggi().includes(id); }
+function numero(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, '.'); }
+function creditiInfo() {
+  const c = S.m && S.m.controlli && S.m.controlli.crediti;
+  if (!c || !c.mese) return null;
+  return { ...c, oltre: c.previsti > c.mese, quasi: c.usati > c.mese * 0.8 };
+}
+function creditiTesto() {
+  const c = creditiInfo(); if (!c) return '—';
+  return `circa ${numero(c.usati)} di ${numero(c.mese)} · a fine mese ${numero(c.previsti)}`;
+}
+function avvisiControlli() {
+  const k = S.m && S.m.controlli; if (!k) return '';
+  const ro = solaLettura();
+  let html = '';
+  (k.falliti || []).forEach(x => {
+    const id = 'f' + x.evento + x.ts; if (visto(id)) return;
+    const puo = !ro && RIPROVABILI.includes(x.evento);
+    html += `<div class="avviso forte">${ico('alert')}<span><b>Comando non riuscito: ${esc(nomeEvento(x.evento))}</b> alle ${esc(ora(Number(x.ts)))}.</span>${puo ? `<button type="button" class="btn" data-riprova-ev="${esc(x.evento)}" data-visto="${esc(id)}">Riprova</button>` : ''}<button type="button" class="chiudi" data-visto="${esc(id)}" aria-label="Nascondi l’avviso">${ico('x')}</button></div>`;
+  });
+  (k.usciteIgnorate || []).forEach(x => {
+    const id = 'u' + x.nome + x.ts; if (visto(id)) return;
+    const p = ((S.m.people) || []).find(q => String(q.name).toLowerCase() === String(x.nome).toLowerCase());
+    if (p && !p.onlineSmart) return;                     // nel frattempo è uscito davvero
+    html += `<div class="avviso">${ico('lock')}<span><b>Uscita di ${esc(cap(x.nome))} alle ${esc(ora(Number(x.ts)))} ignorata</b>: ${esc(x.motivo)}.</span>${ro ? '' : `<button type="button" class="btn" data-forza="force_out" data-nome="${esc(x.nome)}" data-visto="${esc(id)}">È uscito</button>`}<button type="button" class="chiudi" data-visto="${esc(id)}" aria-label="Nascondi l’avviso">${ico('x')}</button></div>`;
+  });
+  const c = creditiInfo();
+  if (c && (c.oltre || c.quasi)) {
+    const id = 'c' + c.dal + (c.quasi ? 'q' : 'o');
+    if (!visto(id)) html += `<div class="avviso forte">${ico('alert')}<span><b>Crediti IFTTT: ${c.quasi ? 'quasi finiti' : 'di questo passo non bastano'}.</b> Usati circa ${numero(c.usati)} di ${numero(c.mese)}, a fine mese ${numero(c.previsti)}.</span><button type="button" class="chiudi" data-visto="${esc(id)}" aria-label="Nascondi l’avviso">${ico('x')}</button></div>`;
+  }
+  return html;
+}
+
 function disegnaAvvisi() {
   const host = $('#avvisi'); if (!host) return;
   const a = (S.m && S.m.ifttt && S.m.ifttt.avvisi) || [];
@@ -480,6 +527,7 @@ function disegnaAvvisi() {
   if (a.length) {
     html += `<div class="avviso forte">${ico('alert')}<span><b>IFTTT ha perso l’accesso a ${esc(a.map(x => x.servizio || x).join(', '))}.</b> Ricollegalo dall’app IFTTT, poi tocca Fatto.</span>${solaLettura() ? '' : '<button type="button" class="btn" data-ifttt>Fatto</button>'}</div>`;
   }
+  html += avvisiControlli();
   if (S.svegliaVista && svegliaDaChiedere()) html += `<div class="avviso">${ico('clock')}<span>Domani a che ora ti alzi?</span><button type="button" class="btn" data-sveglia-apri>Rispondi</button></div>`;
   host.innerHTML = html;
 }
@@ -1069,6 +1117,7 @@ function vistaImp() {
         <dt>Stato della casa</dt><dd>${esc(statoCasa())} · ${/_NIGHT$/.test(stato) ? 'notte' : 'giorno'}</dd>
         <dt>Alba e tramonto</dt><dd>${esc(oraDi(nx.alba))} · ${esc(oraDi(nx.tramonto))}</dd>
         <dt>Controllo dello script</dt><dd>${esc((m.health && m.health.status) || '—')}</dd>
+        ${creditiInfo() ? `<dt>Crediti IFTTT (stima)</dt><dd>${esc(creditiTesto())}</dd>` : ''}
         <dt>Aggiornato</dt><dd>${esc((m.meta && m.meta.nowLocal) || '—')}</dd>
       </dl>
       <a class="collegamento" href="classica.html">${ico('clock')}<span><b>App precedente</b><small>Programma dei termostati, modifica delle scene, grafici</small></span>${ico('chevron')}</a>
@@ -1174,12 +1223,25 @@ document.addEventListener('click', async e => {
     return;
   }
 
+  if (d.riprovaEv) {
+    tic();
+    occupato(b, async () => {
+      const ev = d.riprovaEv;
+      const r = await invia(ev, /^(alza|abbassa)_tutto$/.test(ev) ? { manual: 'TRUE' } : null, `${nomeEvento(ev)}: comando inviato`);
+      if (!r) return;
+      vistoSegna(d.visto); disegnaAvvisi(); ricarica(1500);
+    });
+    return;
+  }
+  if (d.visto && !d.forza) { vistoSegna(d.visto); disegnaAvvisi(); return; }
+
   if (d.forza) {
     tic();
     occupato(b, async () => {
       const r = await comando(d.forza, { name: d.nome });
       if (!r) return;
       if (r.ok === false) { toast(r.error ? `Non riuscito: ${r.error}` : 'Lo script non ha registrato la modifica.', 'err', 3200); return; }
+      if (d.visto) vistoSegna(d.visto);
       toast(`${cap(d.nome)} ${d.forza === 'force_in' ? 'è in casa' : 'è fuori'}`, 'ok');
       await carica();
     });
