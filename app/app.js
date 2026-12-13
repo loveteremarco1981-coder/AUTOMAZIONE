@@ -888,6 +888,15 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('section[data-apri-clima]')) { e.preventDefault(); apriClima(); }
 });
 
+/* Previsione completa del giorno su meteoblue (sito esterno): l'indirizzo usa le coordinate arrotondate a circa 1 km */
+function sitoMeteo(giorno) {
+  const w = (typeof CONFIG !== 'undefined' && CONFIG.WEATHER) || {};
+  const lat = Number(w.lat), lon = Number(w.lon);
+  if (!isFinite(lat) || !isFinite(lon)) return 'https://www.meteoblue.com/it/';
+  const dove = `${Math.abs(lat).toFixed(2)}${lat >= 0 ? 'N' : 'S'}${Math.abs(lon).toFixed(2)}${lon >= 0 ? 'E' : 'W'}`;
+  return giorno === 0 ? `https://www.meteoblue.com/it/tempo/oggi/${dove}` : `https://www.meteoblue.com/it/tempo/settimana/${dove}?day=${giorno + 1}`;
+}
+
 async function apriMeteo() {
   tic();
   const w = meteo();
@@ -914,15 +923,15 @@ async function apriMeteo() {
       const nome = i === 0 ? 'Oggi' : i === 1 ? 'Domani' : cap(d.toLocaleDateString('it-IT', { weekday: 'long' }));
       const sx = (min - tutteMin) / (tutteMax - tutteMin || 1) * 100, lg = Math.max(8, (max - min) / (tutteMax - tutteMin || 1) * 100);
       const p = (g.precipitation_probability_max || [])[i];
-      return `<div class="prev-giorno"><b>${nome}<small>${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</small></b>
+      return `<a class="prev-giorno" href="${esc(sitoMeteo(i))}" target="_blank" rel="noopener noreferrer" aria-label="${nome}: apri la previsione completa su meteoblue"><b>${nome}<small>${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</small></b>
         <span class="prev-ico" title="${esc(tempoTxt(g.weather_code[i]))}">${icoMeteo(g.weather_code[i])}<small>${p != null && p >= 20 ? p + '%' : ''}</small></span>
-        <span class="prev-min">${Math.round(min)}°</span><span class="prev-barra" aria-hidden="true"><i style="margin-left:${sx.toFixed(1)}%;width:${Math.min(100 - sx, lg).toFixed(1)}%"></i></span><span class="prev-max">${Math.round(max)}°</span></div>`;
+        <span class="prev-min">${Math.round(min)}°</span><span class="prev-barra" aria-hidden="true"><i style="margin-left:${sx.toFixed(1)}%;width:${Math.min(100 - sx, lg).toFixed(1)}%"></i></span><span class="prev-max">${Math.round(max)}°</span></a>`;
     }).join('');
     const alba = (g.sunrise || [])[0], tram = (g.sunset || [])[0];
     corpo.innerHTML = adesso +
       `<h3 class="prev-tit">Prossime ore</h3><div class="prev-ore">${ore.map(x => `<div><small>${ora(x.t)}</small>${icoMeteo(x.code)}<b>${Math.round(x.temp)}°</b><small class="pioggia">${x.p != null && x.p >= 20 ? x.p + '%' : '&nbsp;'}</small></div>`).join('')}</div>
        <h3 class="prev-tit">Prossimi giorni</h3><div class="prev-giorni">${giorni}</div>
-       <p class="muto prev-piede">${alba ? `Alba ${oraDi(alba)} · tramonto ${oraDi(tram)} · ` : ''}la percentuale è la probabilità di pioggia. Dati Open‑Meteo.</p>`;
+       <p class="muto prev-piede">${alba ? `Alba ${oraDi(alba)} · tramonto ${oraDi(tram)} · ` : ''}la percentuale è la probabilità di pioggia. Dati Open‑Meteo. Toccando un giorno si apre la previsione completa su meteoblue.</p>`;
   } catch (_) {
     const a = $('.prev-attesa'); if (a) a.textContent = 'Previsioni non disponibili: controlla la connessione.';
   }
