@@ -389,7 +389,7 @@ input.ora-diretta.grande { min-width: 170px; height: 64px; font-size: 52px; lett
 
 /* interruttore */
 .inter { position: relative; display: inline-flex; flex: none; width: 48px; height: 28px; }
-.inter input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.inter input { position: absolute; inset: -8px -6px; z-index: 1; width: calc(100% + 12px); height: calc(100% + 16px); margin: 0; opacity: 0; cursor: pointer; }
 .inter span { position: absolute; inset: 0; border-radius: 999px; background: var(--line2); transition: background .3s ease; }
 .inter span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
 .inter input:checked + span { background: var(--accent); }
@@ -425,7 +425,8 @@ input.ora-diretta.grande { min-width: 170px; height: 64px; font-size: 52px; lett
 .scena { align-items: stretch; gap: 0; min-height: 250px; border: 0; font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease; }
 .scena:disabled { opacity: .6; cursor: default; }
 .scena .capo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.scena-nome { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; }
+.scena .capo > span:first-child { min-width: 0; flex: 1; }
+.scena-nome { display: block; overflow-wrap: anywhere; hyphens: auto; font-size: 19px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; }
 .scena-sub { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; opacity: .8; }
 .conta { display: grid; place-items: center; min-width: 28px; height: 28px; flex: none; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 13px; font-weight: 600; }
 .scena .tass-ico { min-height: 76px; }
@@ -579,3 +580,9 @@ button.pillola { border: 0; }
 .prev-barra { height: 6px; border-radius: 6px; background: var(--well); overflow: hidden; }
 .prev-barra i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #3aa0f0, #f1d24a, #f39436); }
 .prev-piede { margin-top: 12px; text-align: center; }
+
+/* schermi stretti (iPhone SE e simili): niente testi troncati nella testata e nelle scene */
+@media (max-width: 359px) {
+  .testa-txt small { white-space: normal; line-height: 1.25; }
+  .scena-nome { font-size: 17px; }
+}
