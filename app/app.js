@@ -387,7 +387,7 @@ function autoClimaHtml(dis) {
   const lim = k.limiti || { caldo: [10, 24], freddo: [22, 35] };
   const soglia = (campo, etichetta) => `<div class="soglia"><span>${etichetta}</span>
       <div class="passi-num"><button type="button" data-soglia="${campo}" data-passo="-0.5" aria-label="${etichetta}: diminuisci" ${dis || k[campo] <= lim[campo][0] ? 'disabled' : ''}>−</button>
-      <b>${num(k[campo])}°</b>
+      <button type="button" class="valore" data-rotella="${campo}" aria-label="${etichetta}: ${num(k[campo])} gradi, tocca per scegliere" ${dis}>${num(k[campo])}°</button>
       <button type="button" data-soglia="${campo}" data-passo="0.5" aria-label="${etichetta}: aumenta" ${dis || k[campo] >= lim[campo][1] ? 'disabled' : ''}>+</button></div></div>`;
   let nota;
   if (!k.attivo) nota = 'Da attivare una volta in Apps Script: esegui «attivaAutoClima».';
@@ -405,7 +405,7 @@ function autoClimaHtml(dis) {
   const limW = k.limitiWeekend || ['05:00', '14:00'];
   const passoOra = (campo, nome) => `<div class="soglia"><span>${nome}</span>
       <div class="passi-num"><button type="button" data-orario="${campo}" data-passo="-30" aria-label="${nome}: prima" ${dis || k[campo] <= limW[0] ? 'disabled' : ''}>−</button>
-      ${menuOre(k[campo], limW, 15, `class="ora-diretta" data-orario-diretto="${campo}" aria-label="${nome}: scegli l’ora" ${dis}`)}
+      <button type="button" class="valore" data-rotella="${campo}" aria-label="${nome} ${esc(k[campo])}, tocca per scegliere" ${dis}>${esc(k[campo])}</button>
       <button type="button" data-orario="${campo}" data-passo="30" aria-label="${nome}: dopo" ${dis || k[campo] >= limW[1] ? 'disabled' : ''}>+</button></div></div>`;
   const orario = k.weekend ? `${passoOra('weekend', 'Sabato e domenica dalle')}
       ${k.festivoOra ? `<div class="auto-riga festivo"><div><b>Periodo festivo</b><small>${k.festivo ? 'Attivo: tutti i giorni dall’ora qui sotto' : 'Per ferie e feste: stesso orario tutti i giorni'}</small></div>
@@ -721,22 +721,90 @@ function oraNeiLimiti(v, lim, passo) {
   const tot = Math.min(b[0] * 60 + b[1], Math.max(a[0] * 60 + a[1], Math.round((h * 60 + m) / passo) * passo));
   return `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
 }
-/* Menu delle ore: un elenco vero (si apre su iPhone, iPad e PC allo stesso modo) */
-function menuOre(valore, lim, passo, attributi) {
-  const a = lim[0].split(':').map(Number), b = lim[1].split(':').map(Number);
-  const voci = [];
-  for (let m = a[0] * 60 + a[1]; m <= b[0] * 60 + b[1]; m += passo) voci.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
-  if (valore && !voci.includes(valore)) { voci.push(valore); voci.sort(); }
-  return `<select ${attributi}>${voci.map(v => `<option value="${v}"${v === valore ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+/* ROTELLE: toccando un orario o una temperatura si apre un selettore a rotella (come l'orologio dell'iPhone),
+   uguale su telefono, iPad e PC: si trascina, si usa la rotella del mouse o si tocca una voce. Vale con «Fatto». */
+const ROT_H = 44;                    // altezza di una voce, uguale nel CSS
+let _rotella = null;
+function apriRotella(titolo, colonne, fatto) {
+  chiudiRotella();
+  const r = document.createElement('div'); r.id = 'rotella';
+  r.innerHTML = `<div class="rot-dentro vetro" role="dialog" aria-modal="true" aria-label="${esc(titolo)}">
+    <h2>${esc(titolo)}</h2>
+    <div class="rot-corpo"><div class="rot-banda" aria-hidden="true"></div>
+      ${colonne.map((c, i) => `${i ? `<span class="rot-sep" aria-hidden="true">${esc(c.prima || '')}</span>` : ''}<div class="rot-col" data-col="${i}" tabindex="0" role="listbox" aria-label="${esc(c.nome)}">${c.valori.map((v, j) => `<div class="rot-voce" role="option" data-i="${j}">${esc(c.testo ? c.testo(v) : v)}</div>`).join('')}</div>`).join('')}
+    </div>
+    <div class="conferma-tasti"><button type="button" class="btn" data-rot="no">Annulla</button><button type="button" class="btn pieno" data-rot="si">Fatto</button></div></div>`;
+  document.body.appendChild(r);
+  _rotella = { colonne, fatto };
+  $$('.rot-col', r).forEach((col, i) => {
+    col.scrollTop = Math.max(0, colonne[i].sel) * ROT_H;
+    const segna = () => { const s = Math.round(col.scrollTop / ROT_H); $$('.rot-voce', col).forEach((v, j) => v.classList.toggle('sel', j === s)); };
+    col.addEventListener('scroll', segna, { passive: true }); segna();
+    // PC: la rotella si trascina anche con il mouse (sul telefono basta il dito, che scorre da solo)
+    let tr = null, mosso = false;
+    col.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; tr = { y: e.clientY, top: col.scrollTop }; mosso = false; col.setPointerCapture(e.pointerId); });
+    col.addEventListener('pointermove', e => {
+      if (!tr) return;
+      const dy = e.clientY - tr.y;
+      if (Math.abs(dy) > 4) { mosso = true; col.classList.add('trascina'); }
+      if (mosso) col.scrollTop = tr.top - dy;
+    });
+    const fine = () => { if (!tr) return; tr = null; col.classList.remove('trascina'); if (mosso) col.scrollTo({ top: Math.round(col.scrollTop / ROT_H) * ROT_H, behavior: 'smooth' }); };
+    col.addEventListener('pointerup', fine); col.addEventListener('pointercancel', fine);
+    col.addEventListener('click', e => {
+      if (mosso) { mosso = false; return; }              // era un trascinamento, non un tocco su una voce
+      const v = e.target.closest('.rot-voce') || document.elementFromPoint(e.clientX, e.clientY).closest('.rot-voce');
+      if (v && col.contains(v)) col.scrollTo({ top: Number(v.dataset.i) * ROT_H, behavior: 'smooth' });
+    });
+    col.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault(); col.scrollTo({ top: (Math.round(col.scrollTop / ROT_H) + (e.key === 'ArrowDown' ? 1 : -1)) * ROT_H, behavior: 'smooth' });
+    });
+  });
+  r.addEventListener('click', e => {
+    if (e.target === r) { chiudiRotella(); return; }
+    const b = e.target.closest('[data-rot]'); if (!b) return;
+    tic();
+    if (b.dataset.rot === 'si') {
+      const scelti = $$('.rot-col', r).map((col, i) => colonne[i].valori[Math.min(colonne[i].valori.length - 1, Math.max(0, Math.round(col.scrollTop / ROT_H)))]);
+      chiudiRotella(); fatto(scelti);
+    } else chiudiRotella();
+  });
+  requestAnimationFrame(() => { r.classList.add('in'); const c0 = $('.rot-col', r); if (c0) c0.focus({ preventScroll: true }); });
 }
-document.addEventListener('change', e => {
-  const el = e.target;
-  if (!el || !el.matches || !el.matches('select.ora-diretta')) return;
+function chiudiRotella() { const r = $('#rotella'); if (r) r.remove(); _rotella = null; }
+
+function rotellaOra(titolo, valore, lim, passoMin, fatto) {
+  const [h0, m0] = String(valore || lim[0]).split(':').map(Number), a = lim[0].split(':').map(Number), b = lim[1].split(':').map(Number);
+  const ore = [], min = [];
+  for (let h = a[0]; h <= b[0]; h++) ore.push(String(h).padStart(2, '0'));
+  for (let m = 0; m < 60; m += passoMin) min.push(String(m).padStart(2, '0'));
+  apriRotella(titolo, [
+    { nome: 'Ore', valori: ore, sel: Math.max(0, ore.indexOf(String(h0).padStart(2, '0'))) },
+    { nome: 'Minuti', valori: min, sel: Math.max(0, Math.round(m0 / passoMin) % min.length), prima: ':' }
+  ], s => fatto(oraNeiLimiti(`${s[0]}:${s[1]}`, lim, passoMin)));
+}
+function rotellaGradi(titolo, valore, lim, fatto) {
+  const valori = [];
+  for (let v = lim[0]; v <= lim[1] + 1e-9; v += 0.5) valori.push(Math.round(v * 2) / 2);
+  apriRotella(titolo, [{ nome: 'Gradi', valori, sel: Math.max(0, valori.indexOf(Number(valore))), testo: v => `${num(v)}°` }], s => fatto(s[0]));
+}
+/* Quale rotella aprire per il valore toccato */
+function rotellaPer(campo) {
   const k = S.m && S.m.clima; if (!k) return;
-  if (el.id === 'sveglia-val') { S.svegliaOra = el.value; return; }          // vale quando tocchi Conferma
-  const campo = el.dataset.orarioDiretto, v = oraNeiLimiti(el.value, k.limitiWeekend || ['05:00', '14:00'], 15);
-  if (campo && v && v !== k[campo]) { tic(); climaRegola(campo, v); }
-});
+  if (campo === 'sveglia') {
+    rotellaOra('A che ora ti alzi?', S.svegliaOra, k.limitiSveglia || ['03:00', '13:00'], 5, v => { if (!v) return; S.svegliaOra = v; const el = $('#sveglia-val'); if (el) el.textContent = v; });
+  } else if (campo === 'weekend' || campo === 'festivoOra') {
+    rotellaOra(campo === 'weekend' ? 'Sabato e domenica dalle' : 'Nei giorni festivi dalle', k[campo], k.limitiWeekend || ['05:00', '14:00'], 15, v => { if (v && v !== k[campo]) climaRegola(campo, v); });
+  } else if (campo === 'caldo' || campo === 'freddo') {
+    const lim = (k.limiti || { caldo: [10, 24], freddo: [22, 35] })[campo];
+    rotellaGradi(campo === 'caldo' ? 'Caldo se sotto' : 'Freddo se sopra', k[campo], lim, v => {
+      const altro = campo === 'caldo' ? k.freddo : k.caldo;
+      if (Math.abs(altro - v) < 2 || (campo === 'caldo' ? v > altro : v < altro)) { toast('Tra le due soglie servono almeno 2 gradi.', 'err', 3200); return; }
+      if (v !== k[campo]) climaRegola(campo, v);
+    });
+  }
+}
 
 /* "Domani a che ora ti alzi?": la sera, aprendo l'app con l'Auto clima attivo, compare la domanda.
    La risposta va allo script, che il mattino dopo parte prima della sveglia più presto di casa. */
@@ -763,7 +831,7 @@ function svegliaHtml() {
     ? `<p class="sveglia-chi">${esc(cap(s.io))}</p>`
     : `<label class="sveglia-chi">Chi sei? <select id="sveglia-io" aria-label="Chi sei">${['', ...nomi].map(n => `<option value="${esc(n)}">${n ? esc(cap(n)) : 'Scegli'}</option>`).join('')}</select></label>`;
   return `<div class="sveglia">${chi}
-    <div class="sveglia-ora"><button type="button" data-sveglia-passo="-15" aria-label="Prima">−</button>${menuOre(S.svegliaOra, s.k.limitiSveglia || ['03:00', '13:00'], 5, 'class="ora-diretta grande" id="sveglia-val" aria-label="Ora della sveglia"')}<button type="button" data-sveglia-passo="15" aria-label="Dopo">+</button></div>
+    <div class="sveglia-ora"><button type="button" data-sveglia-passo="-15" aria-label="Prima">−</button><button type="button" class="valore grande" id="sveglia-val" data-rotella="sveglia" aria-label="Ora della sveglia, tocca per scegliere">${esc(S.svegliaOra)}</button><button type="button" data-sveglia-passo="15" aria-label="Dopo">+</button></div>
     <p class="sveglia-nota">Il condizionatore parte ${s.k.anticipoSveglia || 30} minuti prima della sveglia più presto di casa.</p>
     <div class="conferma-tasti"><button type="button" class="btn" data-sveglia="no">Non lo so</button><button type="button" class="btn pieno" data-sveglia="ok">Conferma</button></div></div>`;
 }
@@ -815,7 +883,7 @@ function chiudiFoglio() {
   setTimeout(() => { if (!f.classList.contains('in')) f.hidden = true; }, 260);
 }
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') chiudiFoglio();
+  if (e.key === 'Escape') { if ($('#rotella')) chiudiRotella(); else chiudiFoglio(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('section[data-meteo]')) { e.preventDefault(); apriMeteo(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('section[data-apri-clima]')) { e.preventDefault(); apriClima(); }
 });
@@ -1071,12 +1139,13 @@ document.addEventListener('click', async e => {
     return;
   }
 
+  if (d.rotella) { tic(); rotellaPer(d.rotella); return; }
   if (d.conferma) { tic(); rispondiConferma(d.conferma === 'si'); return; }
   if ('svegliaApri' in d) { tic(); apriSveglia(); return; }
   if (d.svegliaPasso) {
     const s = svegliaInfo(); if (!s) return;
     tic(); S.svegliaOra = svegliaPasso(S.svegliaOra, Number(d.svegliaPasso), s.k.limitiSveglia || ['03:00', '13:00']);
-    const el = $('#sveglia-val'); if (el) el.value = S.svegliaOra;
+    const el = $('#sveglia-val'); if (el) el.textContent = S.svegliaOra;
     return;
   }
   if (d.sveglia) { tic(); occupato(b, () => rispondiSveglia(d.sveglia === 'ok' ? S.svegliaOra : 'no')); return; }
