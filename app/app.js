@@ -405,7 +405,7 @@ function autoClimaHtml(dis) {
   const limW = k.limitiWeekend || ['05:00', '14:00'];
   const passoOra = (campo, nome) => `<div class="soglia"><span>${nome}</span>
       <div class="passi-num"><button type="button" data-orario="${campo}" data-passo="-30" aria-label="${nome}: prima" ${dis || k[campo] <= limW[0] ? 'disabled' : ''}>−</button>
-      <input type="time" class="ora-diretta" data-orario-diretto="${campo}" value="${esc(k[campo])}" min="${limW[0]}" max="${limW[1]}" step="900" aria-label="${nome}: scegli l’ora" ${dis}>
+      ${menuOre(k[campo], limW, 15, `class="ora-diretta" data-orario-diretto="${campo}" aria-label="${nome}: scegli l’ora" ${dis}`)}
       <button type="button" data-orario="${campo}" data-passo="30" aria-label="${nome}: dopo" ${dis || k[campo] >= limW[1] ? 'disabled' : ''}>+</button></div></div>`;
   const orario = k.weekend ? `${passoOra('weekend', 'Sabato e domenica dalle')}
       ${k.festivoOra ? `<div class="auto-riga festivo"><div><b>Periodo festivo</b><small>${k.festivo ? 'Attivo: tutti i giorni dall’ora qui sotto' : 'Per ferie e feste: stesso orario tutti i giorni'}</small></div>
@@ -721,23 +721,21 @@ function oraNeiLimiti(v, lim, passo) {
   const tot = Math.min(b[0] * 60 + b[1], Math.max(a[0] * 60 + a[1], Math.round((h * 60 + m) / passo) * passo));
   return `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
 }
-document.addEventListener('focusout', e => {
+/* Menu delle ore: un elenco vero (si apre su iPhone, iPad e PC allo stesso modo) */
+function menuOre(valore, lim, passo, attributi) {
+  const a = lim[0].split(':').map(Number), b = lim[1].split(':').map(Number);
+  const voci = [];
+  for (let m = a[0] * 60 + a[1]; m <= b[0] * 60 + b[1]; m += passo) voci.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  if (valore && !voci.includes(valore)) { voci.push(valore); voci.sort(); }
+  return `<select ${attributi}>${voci.map(v => `<option value="${v}"${v === valore ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+}
+document.addEventListener('change', e => {
   const el = e.target;
-  if (!el || !el.matches || !el.matches('input.ora-diretta')) return;
+  if (!el || !el.matches || !el.matches('select.ora-diretta')) return;
   const k = S.m && S.m.clima; if (!k) return;
-  if (el.id === 'sveglia-val') {
-    const v = oraNeiLimiti(el.value, k.limitiSveglia || ['03:00', '13:00'], 5);
-    if (v) S.svegliaOra = v;
-    el.value = S.svegliaOra;
-    return;
-  }
+  if (el.id === 'sveglia-val') { S.svegliaOra = el.value; return; }          // vale quando tocchi Conferma
   const campo = el.dataset.orarioDiretto, v = oraNeiLimiti(el.value, k.limitiWeekend || ['05:00', '14:00'], 15);
-  if (!campo || !v) { el.value = k[campo] || ''; return; }
-  if (v !== k[campo]) climaRegola(campo, v); else el.value = v;
-});
-document.addEventListener('change', e => {      // la sveglia: il valore scelto vale subito anche se si tocca Conferma senza chiudere il selettore
-  const el = e.target;
-  if (el && el.id === 'sveglia-val') { const k = S.m && S.m.clima, v = oraNeiLimiti(el.value, (k && k.limitiSveglia) || ['03:00', '13:00'], 5); if (v) S.svegliaOra = v; }
+  if (campo && v && v !== k[campo]) { tic(); climaRegola(campo, v); }
 });
 
 /* "Domani a che ora ti alzi?": la sera, aprendo l'app con l'Auto clima attivo, compare la domanda.
@@ -765,7 +763,7 @@ function svegliaHtml() {
     ? `<p class="sveglia-chi">${esc(cap(s.io))}</p>`
     : `<label class="sveglia-chi">Chi sei? <select id="sveglia-io" aria-label="Chi sei">${['', ...nomi].map(n => `<option value="${esc(n)}">${n ? esc(cap(n)) : 'Scegli'}</option>`).join('')}</select></label>`;
   return `<div class="sveglia">${chi}
-    <div class="sveglia-ora"><button type="button" data-sveglia-passo="-15" aria-label="Prima">−</button><input type="time" class="ora-diretta grande" id="sveglia-val" value="${esc(S.svegliaOra)}" min="${(s.k.limitiSveglia || ['03:00'])[0]}" max="${(s.k.limitiSveglia || ['', '13:00'])[1]}" step="300" aria-label="Ora della sveglia"><button type="button" data-sveglia-passo="15" aria-label="Dopo">+</button></div>
+    <div class="sveglia-ora"><button type="button" data-sveglia-passo="-15" aria-label="Prima">−</button>${menuOre(S.svegliaOra, s.k.limitiSveglia || ['03:00', '13:00'], 5, 'class="ora-diretta grande" id="sveglia-val" aria-label="Ora della sveglia"')}<button type="button" data-sveglia-passo="15" aria-label="Dopo">+</button></div>
     <p class="sveglia-nota">Il condizionatore parte ${s.k.anticipoSveglia || 30} minuti prima della sveglia più presto di casa.</p>
     <div class="conferma-tasti"><button type="button" class="btn" data-sveglia="no">Non lo so</button><button type="button" class="btn pieno" data-sveglia="ok">Conferma</button></div></div>`;
 }

@@ -374,11 +374,12 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 .auto-domani { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 500; }
 .auto-domani span { min-width: 0; }
 .auto-domani .auto-riga.festivo { padding-top: 10px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }
-input.ora-diretta { -webkit-appearance: none; appearance: none; min-width: 74px; height: 40px; padding: 0 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; cursor: pointer; }
-input.ora-diretta::-webkit-calendar-picker-indicator { display: none; }
-input.ora-diretta::-webkit-date-and-time-value { text-align: center; margin: 0; }
-input.ora-diretta:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-input.ora-diretta.grande { min-width: 170px; height: 64px; font-size: 52px; letter-spacing: -.03em; line-height: 1; }
+select.ora-diretta { -webkit-appearance: none; appearance: none; min-width: 74px; height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: var(--well); color: inherit; font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; text-align-last: center; cursor: pointer; }
+.tassello.on select.ora-diretta { background: rgba(255, 255, 255, .32); }
+select.ora-diretta option { color: #111; background: #fff; }
+select.ora-diretta:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+select.ora-diretta:disabled { opacity: .55; cursor: default; }
+select.ora-diretta.grande { min-width: 170px; height: 72px; padding: 0 14px; border-radius: 20px; font-size: 48px; letter-spacing: -.03em; line-height: 1; }
 .piede-btn { flex: none; margin-left: 0; }
 .avviso .btn { height: 34px; padding: 0 14px; flex: none; }
 .conferma p { margin: 0 0 18px; font-size: 15px; line-height: 1.45; color: var(--ink2, inherit); }
