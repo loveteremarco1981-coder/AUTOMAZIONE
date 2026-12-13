@@ -363,6 +363,18 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 .foglio-clima { display: grid; gap: 12px; }
 .foglio-clima .scelta { background: var(--well); }
 .foglio-clima .scelta button.on { background: var(--ink); color: var(--glass-solid); }
+.sveglia { display: grid; gap: 14px; }
+.sveglia-chi { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink2, inherit); display: flex; align-items: center; gap: 10px; }
+.sveglia-chi select { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 0; background: var(--well); color: inherit; font: inherit; font-size: 16px; }
+.sveglia-ora { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0; }
+.sveglia-ora b { min-width: 140px; text-align: center; font-size: 52px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.sveglia-ora button { width: 56px; height: 56px; flex: none; border: 0; border-radius: 50%; background: var(--well); color: inherit; font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
+.sveglia-ora button:active { transform: scale(.94); }
+.sveglia-nota { margin: 0; text-align: center; font-size: 13px; opacity: .75; }
+.auto-domani { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 500; }
+.auto-domani span { min-width: 0; }
+.auto-domani .piede-btn { flex: none; margin-left: 0; }
+.avviso .btn { height: 34px; padding: 0 14px; flex: none; }
 .conferma p { margin: 0 0 18px; font-size: 15px; line-height: 1.45; color: var(--ink2, inherit); }
 .conferma-tasti { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .conferma-tasti .btn { height: 48px; }

@@ -199,8 +199,8 @@ async function chiedi(url) {
 const negato = d => !!(d && d.error === 'unauthorized');
 
 // Manda un comando allo script. Ritorna la risposta, oppure null se non è partito.
-async function comando(evento, parametri) {
-  if (solaLettura()) { toast('Sola lettura: con questa chiave non puoi dare comandi.', 'err', 3200); return null; }
+async function comando(evento, parametri, ancheSolaLettura) {
+  if (solaLettura() && !ancheSolaLettura) { toast('Sola lettura: con questa chiave non puoi dare comandi.', 'err', 3200); return null; }
   const u = new URL(CONFIG.DOGET_URL);
   u.searchParams.set('event', evento);
   Object.entries(parametri || {}).forEach(([k, v]) => u.searchParams.set(k, String(v)));
@@ -248,6 +248,8 @@ async function carica(aMano) {
     mem.set('ui_last_model', JSON.stringify(m)); mem.set('ui_last_ts', String(Date.now()));
     rete(true);
     disegna();
+    // la sera, alla prima apertura: "Domani a che ora ti alzi?" (una volta per sessione, se nessun altro foglio è aperto)
+    if (!S.svegliaVista && svegliaDaChiedere() && (!$('#foglio') || $('#foglio').hidden)) apriSveglia();
     if (aMano) toast('Dati aggiornati', 'ok', 1600);
     meteoTelefono();
     if (S.vista === 'log' || Date.now() - S.logTs > 5 * 60000) caricaLog(true);
@@ -409,7 +411,8 @@ function autoClimaHtml(dis) {
       <div class="auto-riga"><div><b>Auto</b><small>Accende da solo in base alle tue temperature</small></div>
         <label class="inter"><input type="checkbox" data-autoclima ${k.auto ? 'checked' : ''} ${dis} aria-label="Auto clima"><span></span></label></div>
       ${soglia('caldo', 'Caldo se sotto')}${soglia('freddo', 'Freddo se sopra')}${orario}
-      <p class="auto-nota">${esc(nota)}</p></div>`;
+      <p class="auto-nota">${esc(nota)}</p>
+      ${k.auto && k.attivo && k.domani ? `<div class="auto-domani"><span>Domani parte alle <b>${esc(k.domani.partenza)}</b>${k.domani.sveglia ? ` (sveglia ${esc(k.domani.sveglia)} di ${esc(cap(k.domani.chi))})` : ''}</span><button type="button" class="piede-btn" data-sveglia-apri>La mia sveglia</button></div>` : ''}</div>`;
 }
 function quandoClima(ts) {
   const d = new Date(ts), oggi = new Date();
@@ -472,6 +475,7 @@ function disegnaAvvisi() {
   if (a.length) {
     html += `<div class="avviso forte">${ico('alert')}<span><b>IFTTT ha perso l’accesso a ${esc(a.map(x => x.servizio || x).join(', '))}.</b> Ricollegalo dall’app IFTTT, poi tocca Fatto.</span>${solaLettura() ? '' : '<button type="button" class="btn" data-ifttt>Fatto</button>'}</div>`;
   }
+  if (S.svegliaVista && svegliaDaChiedere()) html += `<div class="avviso">${ico('clock')}<span>Domani a che ora ti alzi?</span><button type="button" class="btn" data-sveglia-apri>Rispondi</button></div>`;
   host.innerHTML = html;
 }
 
@@ -678,6 +682,57 @@ function apriFoglio(titolo, html) {
   requestAnimationFrame(() => f.classList.add('in'));
   setTimeout(() => $('[data-chiudi-foglio]', f).focus({ preventScroll: true }), 60);
 }
+/* "Domani a che ora ti alzi?": la sera, aprendo l'app con l'Auto clima attivo, compare la domanda.
+   La risposta va allo script, che il mattino dopo parte prima della sveglia più presto di casa. */
+const SVEGLIA_DALLE = 17;      // la domanda compare dalle 17:00
+function svegliaInfo() {
+  const k = S.m && S.m.clima;
+  if (!k || !k.auto || !k.attivo || !k.domani) return null;
+  const io = mem.get('ui_io', '');
+  return { k, io, risposta: io ? (k.domani.risposte || {})[io] : undefined };
+}
+function svegliaDaChiedere() {
+  const s = svegliaInfo();
+  return !!s && !s.k.sospeso && new Date().getHours() >= SVEGLIA_DALLE && s.risposta === undefined;
+}
+function svegliaPasso(ora, passo, lim) {
+  const [h, m] = ora.split(':').map(Number), a = lim[0].split(':').map(Number), b = lim[1].split(':').map(Number);
+  const tot = Math.min(b[0] * 60 + b[1], Math.max(a[0] * 60 + a[1], h * 60 + m + passo));
+  return `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
+}
+function svegliaHtml() {
+  const s = svegliaInfo(); if (!s) return '';
+  const nomi = persone().map(p => p.name);
+  const chi = s.io
+    ? `<p class="sveglia-chi">${esc(cap(s.io))}</p>`
+    : `<label class="sveglia-chi">Chi sei? <select id="sveglia-io" aria-label="Chi sei">${['', ...nomi].map(n => `<option value="${esc(n)}">${n ? esc(cap(n)) : 'Scegli'}</option>`).join('')}</select></label>`;
+  return `<div class="sveglia">${chi}
+    <div class="sveglia-ora"><button type="button" data-sveglia-passo="-15" aria-label="Prima">−</button><b id="sveglia-val">${esc(S.svegliaOra)}</b><button type="button" data-sveglia-passo="15" aria-label="Dopo">+</button></div>
+    <p class="sveglia-nota">Il condizionatore parte ${s.k.anticipoSveglia || 30} minuti prima della sveglia più presto di casa.</p>
+    <div class="conferma-tasti"><button type="button" class="btn" data-sveglia="no">Non lo so</button><button type="button" class="btn pieno" data-sveglia="ok">Conferma</button></div></div>`;
+}
+function apriSveglia() {
+  const s = svegliaInfo(); if (!s) return;
+  const prima = s.risposta && /^\d\d:\d\d$/.test(s.risposta) ? s.risposta : mem.get('ui_sveglia', '07:00');
+  S.svegliaOra = /^\d\d:\d\d$/.test(prima) ? prima : '07:00';
+  S.svegliaVista = true;
+  apriFoglio('Domani a che ora ti alzi?', svegliaHtml());
+}
+async function rispondiSveglia(ora) {
+  const s = svegliaInfo(); if (!s) return;
+  const sel = $('#sveglia-io'), io = s.io || (sel && sel.value) || '';
+  if (!io) { toast('Scegli prima chi sei.', 'info', 2600); return; }
+  if (!s.io) mem.set('ui_io', io);
+  const r = await comando('set_sveglia', { name: io, data: s.k.domani.data, ora }, true);
+  if (!r || r.ok === false) { if (r) toast('Sveglia non salvata.', 'err', 3200); return; }
+  if (ora !== 'no') mem.set('ui_sveglia', ora);
+  if (r.clima) S.m.clima = r.clima;
+  chiudiFoglio();
+  const d = S.m.clima && S.m.clima.domani;
+  toast(ora === 'no' ? 'Va bene, niente sveglia per domani.' : `Sveglia ${ora} salvata${d && d.partenza ? `: domani il condizionatore parte alle ${d.partenza}` : ''}.`, 'ok', 3600);
+  disegna();
+}
+
 /* Conferma prima di attivare Override o Vacanza: un tocco per sbaglio non deve fermare la casa */
 const CONFERME = {
   set_override: ['Attivare Override?', 'Sospende tutte le automazioni finché non lo spegni: tapparelle, telecamere, termostati e Auto clima restano fermi. I comandi a mano continuano a funzionare.', 'Attiva Override'],
@@ -696,6 +751,7 @@ function rispondiConferma(si) { const r = _conferma; _conferma = null; if (r) { 
 
 function chiudiFoglio() {
   S.foglioClima = false;
+  setTimeout(disegnaAvvisi, 0);            // es. la domanda della sveglia chiusa senza rispondere resta come riga in alto
   if (_conferma) { const r = _conferma; _conferma = null; r(false); }
   const f = $('#foglio'); if (!f || f.hidden) return;
   f.classList.remove('in');
@@ -973,6 +1029,14 @@ document.addEventListener('click', async e => {
   }
 
   if (d.conferma) { tic(); rispondiConferma(d.conferma === 'si'); return; }
+  if ('svegliaApri' in d) { tic(); apriSveglia(); return; }
+  if (d.svegliaPasso) {
+    const s = svegliaInfo(); if (!s) return;
+    tic(); S.svegliaOra = svegliaPasso(S.svegliaOra, Number(d.svegliaPasso), s.k.limitiSveglia || ['03:00', '13:00']);
+    const el = $('#sveglia-val'); if (el) el.textContent = S.svegliaOra;
+    return;
+  }
+  if (d.sveglia) { tic(); occupato(b, () => rispondiSveglia(d.sveglia === 'ok' ? S.svegliaOra : 'no')); return; }
 
   if (d.inter) {
     tic();
