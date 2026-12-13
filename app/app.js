@@ -370,7 +370,7 @@ function climaFoglioHtml() {
   return `<div class="foglio-clima">
     <div class="scelta tre" role="group" aria-label="Condizionatore">${voce('clima_inverno', 'Inverno', 'sun', c.on && c.modo === 'inverno')}${voce('clima_estate', 'Estate', 'snow', c.on && c.modo === 'estate')}${voce('spegni_clima', 'Spento', 'power', !c.on && !!c.ts)}</div>
     <div class="piede">${ico(c.on ? 'check' : 'x')}<b>${climaStato(c)}</b>
-      <small>${c.ts ? `${c.da === 'uscita' ? 'Spento all’uscita di casa' : c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}${c.da === 'auto' ? ' · automatico' : ''}` : 'Nessun comando finora'}</small></div>
+      <small>${c.ts ? `${c.da === 'uscita' ? 'Spento all’uscita di casa' : c.on ? 'Accensione inviata' : 'Spegnimento inviato'} ${quandoClima(c.ts)}${c.da === 'auto' ? ' · automatico' : ''}` : 'Nessun comando finora'}${S.m.clima && S.m.clima.spinta ? ` · 3° piano al massimo fino alle ${ora(S.m.clima.spinta.fino)}` : ''}</small></div>
     ${autoClimaHtml(dis)}
   </div>`;
 }
