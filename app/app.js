@@ -396,12 +396,19 @@ function autoClimaHtml(dis) {
     else if (k.pre) pezzi.push('acceso prima del rientro');
     else if (k.rientriOggi && k.rientriOggi.length) pezzi.push(`rientro abituale oggi ${k.rientriOggi.join(', ')}`);
     else pezzi.push('sto ancora imparando gli orari di rientro');
+    if (k.partenzaOggi) pezzi.push(`oggi lavora dalle ${k.partenzaOggi} alle ${k.fineOggi || '23:00'}${k.uscitaAbituale ? ` (uscita abituale ${k.uscitaAbituale})` : ''}`);
     nota = pezzi.join(' · ');
   }
+  const limW = k.limitiWeekend || ['05:00', '14:00'];
+  const orario = k.weekend ? `<div class="soglia"><span>Sabato e domenica dalle</span>
+      <div class="passi-num"><button type="button" data-orario="weekend" data-passo="-30" aria-label="Sabato e domenica: prima" ${dis || k.weekend <= limW[0] ? 'disabled' : ''}>−</button>
+      <b>${esc(k.weekend)}</b>
+      <button type="button" data-orario="weekend" data-passo="30" aria-label="Sabato e domenica: dopo" ${dis || k.weekend >= limW[1] ? 'disabled' : ''}>+</button></div></div>
+      <p class="auto-orari">Dal lunedì al venerdì parte da solo 2 ore prima della prima uscita abituale${k.uscitaAbituale ? '' : ' (finché la impara: dalle 06:00)'}. Alle ${esc(k.fineOggi || '23:00')} spegne.</p>` : '';
   return `<div class="auto-clima${k.auto ? ' attivo' : ''}">
       <div class="auto-riga"><div><b>Auto</b><small>Accende da solo in base alle tue temperature</small></div>
         <label class="inter"><input type="checkbox" data-autoclima ${k.auto ? 'checked' : ''} ${dis} aria-label="Auto clima"><span></span></label></div>
-      ${soglia('caldo', 'Caldo se sotto')}${soglia('freddo', 'Freddo se sopra')}
+      ${soglia('caldo', 'Caldo se sotto')}${soglia('freddo', 'Freddo se sopra')}${orario}
       <p class="auto-nota">${esc(nota)}</p></div>`;
 }
 function quandoClima(ts) {
@@ -921,6 +928,19 @@ document.addEventListener('click', async e => {
     occupato(b, async () => {
       const r = await invia(d.tapp, d.tapp === 'piante' ? null : { manual: 'TRUE' }, TAPP_TXT[d.dir], () => b.click());
       if (r) { segnaTapparella(d.dir); disegna(); ricarica(); }
+    });
+    return;
+  }
+
+  if (d.orario && S.m && S.m.clima) {
+    const kc = S.m.clima, [hh, mm] = String(kc[d.orario] || '10:00').split(':').map(Number);
+    const tot = hh * 60 + mm + Number(d.passo), nuovo = `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
+    tic();
+    occupato(b, async () => {
+      const r = await comando('set_autoclima', { [d.orario]: nuovo });
+      if (!r || r.ok === false) { if (r) toast('Lo script non ha registrato la modifica.', 'err', 3200); return; }
+      S.m.clima = r.clima || Object.assign(kc, { [d.orario]: nuovo });
+      disegna();
     });
     return;
   }
