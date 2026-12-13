@@ -399,15 +399,19 @@ function autoClimaHtml(dis) {
     else if (k.pre) pezzi.push('acceso prima del rientro');
     else if (k.rientriOggi && k.rientriOggi.length) pezzi.push(`rientro abituale oggi ${k.rientriOggi.join(', ')}`);
     else pezzi.push('sto ancora imparando gli orari di rientro');
-    if (k.partenzaOggi) pezzi.push(`oggi lavora dalle ${k.partenzaOggi} alle ${k.fineOggi || '23:00'}${k.uscitaAbituale ? ` (uscita abituale ${k.uscitaAbituale})` : ''}`);
+    if (k.partenzaOggi) pezzi.push(`oggi lavora dalle ${k.partenzaOggi} alle ${k.fineOggi || '23:00'}${k.uscitaAbituale ? ` (uscita abituale ${k.uscitaAbituale})` : ''}${k.festivo && !k.svegliaOggi ? ' (periodo festivo)' : ''}`);
     nota = pezzi.join(' · ');
   }
   const limW = k.limitiWeekend || ['05:00', '14:00'];
-  const orario = k.weekend ? `<div class="soglia"><span>Sabato e domenica dalle</span>
-      <div class="passi-num"><button type="button" data-orario="weekend" data-passo="-30" aria-label="Sabato e domenica: prima" ${dis || k.weekend <= limW[0] ? 'disabled' : ''}>−</button>
-      <b>${esc(k.weekend)}</b>
-      <button type="button" data-orario="weekend" data-passo="30" aria-label="Sabato e domenica: dopo" ${dis || k.weekend >= limW[1] ? 'disabled' : ''}>+</button></div></div>
-      <p class="auto-orari">Dal lunedì al venerdì parte da solo 2 ore prima della prima uscita abituale${k.uscitaAbituale ? '' : ' (finché la impara: dalle 06:00)'}. Alle ${esc(k.fineOggi || '23:00')} spegne.</p>` : '';
+  const passoOra = (campo, nome) => `<div class="soglia"><span>${nome}</span>
+      <div class="passi-num"><button type="button" data-orario="${campo}" data-passo="-30" aria-label="${nome}: prima" ${dis || k[campo] <= limW[0] ? 'disabled' : ''}>−</button>
+      <b>${esc(k[campo])}</b>
+      <button type="button" data-orario="${campo}" data-passo="30" aria-label="${nome}: dopo" ${dis || k[campo] >= limW[1] ? 'disabled' : ''}>+</button></div></div>`;
+  const orario = k.weekend ? `${passoOra('weekend', 'Sabato e domenica dalle')}
+      ${k.festivoOra ? `<div class="auto-riga festivo"><div><b>Periodo festivo</b><small>${k.festivo ? 'Attivo: tutti i giorni dall’ora qui sotto' : 'Per ferie e feste: stesso orario tutti i giorni'}</small></div>
+        <label class="inter"><input type="checkbox" data-festivo ${k.festivo ? 'checked' : ''} ${dis} aria-label="Periodo festivo"><span></span></label></div>
+      ${k.festivo ? passoOra('festivoOra', 'Nei giorni festivi dalle') : ''}` : ''}
+      <p class="auto-orari">${k.festivo ? 'Con il periodo festivo attivo le uscite del mattino non vengono imparate.' : `Dal lunedì al venerdì parte da solo 2 ore prima della prima uscita abituale${k.uscitaAbituale ? '' : ' (finché la impara: dalle 06:00)'}.`} Alle ${esc(k.fineOggi || '23:00')} spegne.</p>` : '';
   return `<div class="auto-clima${k.auto ? ' attivo' : ''}">
       <div class="auto-riga"><div><b>Auto</b><small>Accende da solo in base alle tue temperature</small></div>
         <label class="inter"><input type="checkbox" data-autoclima ${k.auto ? 'checked' : ''} ${dis} aria-label="Auto clima"><span></span></label></div>
@@ -688,7 +692,7 @@ function apriFoglio(titolo, html) {
 let _climaT = 0;
 function climaRegola(campo, valore) {
   const k = S.m && S.m.clima; if (!k) return;
-  if (!S.climaPrima) S.climaPrima = { caldo: k.caldo, freddo: k.freddo, weekend: k.weekend };
+  if (!S.climaPrima) S.climaPrima = { caldo: k.caldo, freddo: k.freddo, weekend: k.weekend, festivoOra: k.festivoOra };
   S.climaAttesa = Object.assign(S.climaAttesa || {}, { [campo]: valore });
   k[campo] = valore;
   disegna();
@@ -1104,6 +1108,18 @@ document.addEventListener('change', async e => {
     el.disabled = false;
     if (!r) { el.checked = !on; return; }
     segnaCam(ev); disegna();
+    return;
+  }
+
+  if ('festivo' in el.dataset) {
+    const on = el.checked;
+    tic(); el.disabled = true;
+    const r = await comando('set_autoclima', { festivo: String(on) });
+    el.disabled = false;
+    if (!r || r.ok === false) { el.checked = !on; if (r) toast('Periodo festivo: lo script non ha registrato la modifica.', 'err', 3200); return; }
+    if (r.clima) S.m.clima = r.clima; else if (S.m.clima) S.m.clima.festivo = on;
+    toast(`Periodo festivo: ${on ? 'attivo' : 'spento'}`, 'ok');
+    disegna();
     return;
   }
 
