@@ -181,6 +181,9 @@ body[data-piano="notte"] #sfondo .s-giorno { opacity: 0; }
 .testa-txt small { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vivo { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #5fd08a; animation: vivo 1.8s ease-in-out infinite; }
 .vivo.fermo { background: var(--rosso); animation: none; }
+#testa.vuota { background: var(--bg); color: var(--ink-tono); box-shadow: none; }
+#testa.vuota .testa-txt small { color: inherit; opacity: .85; }
+#testa.vuota .vivo { background: currentColor; }
 @keyframes vivo { 50% { opacity: .3; } }
 .pillola { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--card2); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pillola svg { width: 17px; height: 17px; }

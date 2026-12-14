@@ -460,7 +460,14 @@ function disegnaTesta() {
   if (!S.m) { st.textContent = S.online ? 'Carico…' : 'Senza connessione'; return; }
   const n = persone().filter(p => p.onlineSmart).length;
   const ts = Number(mem.get('ui_last_ts', 0));
-  st.innerHTML = `<i class="vivo${S.online ? '' : ' fermo'}" aria-hidden="true"></i>${esc(statoCasa())} · ${n ? `${n} in casa` : 'nessuno in casa'}${S.online ? '' : ` · dati delle ${ora(ts)}`}`;
+  const vuota = !n && persone().length > 0, stato = statoCasa();
+  st.innerHTML = `<i class="vivo${S.online ? '' : ' fermo'}" aria-hidden="true"></i>${vuota && stato === 'Casa vuota' ? 'Casa vuota' : `${esc(stato)} · ${n ? `${n} in casa` : 'nessuno in casa'}`}${S.online ? '' : ` · dati delle ${ora(ts)}`}`;
+  // tutti fuori: la testata prende il rosso delle persone fuori casa
+  const testa = $('#testa');
+  if (testa) {
+    testa.classList.toggle('vuota', vuota);
+    if (vuota) { testa.style.setProperty('--bg', TONI.corallo[0]); testa.style.setProperty('--ink-tono', TONI.corallo[1]); }
+  }
   const w = meteo(), p = $('#testa-meteo');
   p.hidden = w.tempC == null;
   p.innerHTML = `${icoMeteo(w.icon)}${num(w.tempC)}°`;
