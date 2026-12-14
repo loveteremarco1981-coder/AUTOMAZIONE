@@ -1124,7 +1124,7 @@ function vistaImp() {
         <dt>Stato della casa</dt><dd>${esc(statoCasa())} · ${/_NIGHT$/.test(stato) ? 'notte' : 'giorno'}</dd>
         <dt>Alba e tramonto</dt><dd>${esc(oraDi(nx.alba))} · ${esc(oraDi(nx.tramonto))}</dd>
         <dt>Controllo dello script</dt><dd>${esc((m.health && m.health.status) || '—')}</dd>
-        ${creditiInfo() ? `<dt>Crediti IFTTT (stima)</dt><dd>${esc(creditiTesto())}</dd>` : ''}
+        ${creditiInfo() ? `<dt>Crediti IFTTT stimati</dt><dd>${numero(creditiInfo().usati)} di ${numero(creditiInfo().mese)}</dd><dt>A fine mese</dt><dd>circa ${numero(creditiInfo().previsti)}</dd>` : ''}
         <dt>Aggiornato</dt><dd>${esc((m.meta && m.meta.nowLocal) || '—')}</dd>
       </dl>
       <a class="collegamento" href="classica.html">${ico('clock')}<span><b>App precedente</b><small>Programma dei termostati, modifica delle scene, grafici</small></span>${ico('chevron')}</a>
