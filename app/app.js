@@ -983,7 +983,7 @@ function orariClick(e) {
   }
   if ('orariSlimmin' in d) {
     const valori = []; for (let x = 15; x <= 240; x += 15) valori.push(x);
-    apriRotella('Comfort che finisce prima', [{ nome: 'Minuti', valori, sel: Math.max(0, valori.indexOf(o.slimMin)), testo: durataMin }],
+    apriRotella('Comfort che finisce prima', [{ nome: 'Minuti', valori, sel: Math.max(0, valori.indexOf(o.slimMin)), testo: x => x < 60 ? `${x} min` : `${Math.floor(x / 60)} h${x % 60 ? ' ' + (x % 60) : ''}` }],
       sc => { if (sc[0] !== o.slimMin) { o.slimMin = sc[0]; o.cambiato = true; o.errore = ''; ridisegnaOrari(); } });
     return;
   }
