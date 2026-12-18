@@ -461,7 +461,7 @@ function disegnaTesta() {
   const n = persone().filter(p => p.onlineSmart).length;
   const ts = Number(mem.get('ui_last_ts', 0));
   const vuota = !n && persone().length > 0, stato = statoCasa();
-  st.innerHTML = `<i class="vivo${S.online ? '' : ' fermo'}" aria-hidden="true"></i>${vuota && stato === 'Casa vuota' ? 'Casa vuota' : `${esc(stato)} · ${n ? `${n} in casa` : 'nessuno in casa'}`}${S.online ? '' : ` · dati delle ${ora(ts)}`}`;
+  st.innerHTML = `<i class="vivo${S.online ? '' : ' fermo'}" aria-hidden="true"></i>${vuota ? (stato === 'Casa vuota' ? 'Casa vuota' : `Tutti fuori · ${esc(stato)}`) : `${esc(stato)} · ${n ? `${n} in casa` : 'nessuno in casa'}`}${S.online ? '' : ` · dati delle ${ora(ts)}`}`;
   // tutti fuori: la testata prende il rosso delle persone fuori casa
   const testa = $('#testa');
   if (testa) {
