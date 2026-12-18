@@ -627,6 +627,7 @@ function vistaCasa() {
             `<button type="button" class="${modo === id ? 'on' : ''}" data-termo="${ev}" aria-pressed="${modo === id}" ${dis}>${ico(ic)}<span>${lab}</span></button>`).join('')}
         </div>
         <p class="nota">I tre pulsanti valgono per tutti e due i piani.</p>
+        <button type="button" class="collegamento orari-apri" data-apri-orari>${ico('clock')}<span><b>Orari e temperature</b><small>${esc(orariRiassunto(c))}</small></span>${ico('chevron')}</button>
       </section>`;
   }
 
@@ -725,8 +726,115 @@ const TEMPO = [[0, 'Sereno'], [1, 'Quasi sereno'], [2, 'Poco nuvoloso'], [3, 'Co
   [75, 'Neve'], [77, 'Nevischio'], [82, 'Rovesci'], [86, 'Rovesci di neve'], [99, 'Temporale']];
 const tempoTxt = c => { const n = parseInt(c, 10); if (isNaN(n)) return ''; return (TEMPO.find(x => n <= x[0]) || TEMPO[TEMPO.length - 1])[1]; };
 
+/* ---------- ORARI DEL RISCALDAMENTO (programma dei termostati) ----------
+   Fasce in Comfort per i feriali e per il weekend, temperature Comfort e Ridotta, piano per piano.
+   Si lavora su una bozza: «Salva» manda tutto allo script (set_termostato), come faceva l'app precedente. */
+const RISC_LIM = { comfort: [10, 26], ridotta: [8, 26] };
+const RISC_GIORNI = [['feriali', 'Dal lunedì al venerdì'], ['weekend', 'Sabato e domenica']];
+function hmMin(t) { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; }
+function minHm(x) { return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; }
+// "06:30-08:30, 17:00-24:00" → [[390, 510], [1020, 1440]]
+function fasceLeggi(testo) {
+  return String(testo || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = /^(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})$/.exec(x);
+    if (!m) return null;
+    const a = +m[1] * 60 + +m[2]; let b = +m[3] * 60 + +m[4]; if (b === 0) b = 1440;
+    return [a, b];
+  }).filter(Boolean).sort((x, y) => x[0] - y[0]);
+}
+function fasceTesto(f) { return f.map(([a, b]) => `${minHm(a)}-${minHm(b)}`).join(', '); }
+function fasceErrore(f) {
+  for (const [a, b] of f) if (b <= a) return `la fascia ${minHm(a)}–${minHm(b)} finisce prima di cominciare`;
+  const o = [...f].sort((x, y) => x[0] - y[0]);
+  for (let i = 1; i < o.length; i++) if (o[i][0] < o[i - 1][1]) return `le fasce ${minHm(o[i - 1][0])}–${minHm(o[i - 1][1])} e ${minHm(o[i][0])}–${minHm(o[i][1])} si sovrappongono`;
+  return '';
+}
+function orariRiassunto(c) {
+  const f = fasceLeggi(c && c.feriali);
+  if (!c || c.comfort == null) return 'Fasce Comfort e Ridotta';
+  return `Comfort ${num(c.comfort)}° · Ridotta ${num(c.ridotta)}°${f.length ? ` · feriali ${f.map(([a, b]) => `${minHm(a)}–${minHm(b)}`).join(', ')}` : ''}`;
+}
+function orariBozza() {
+  if (S.orari) return S.orari;
+  const t = termo() || { zone: {} };
+  const z = {};
+  PIANI.forEach(([id]) => {
+    const c = (t.zone[id] || {}).cfg || {};
+    z[id] = { comfort: Number(c.comfort), ridotta: Number(c.ridotta), base: Number(c.base), feriali: fasceLeggi(c.feriali), weekend: fasceLeggi(c.weekend) };
+  });
+  S.orari = { piano: S.piano || 'giorno', z, cambiato: false, errore: '' };
+  return S.orari;
+}
+function orariBarra(f) {
+  return `<div class="orari-barra" aria-hidden="true">${f.map(([a, b]) => `<i style="left:${(a / 14.4).toFixed(2)}%;width:${((b - a) / 14.4).toFixed(2)}%"></i>`).join('')}</div>
+    <div class="orari-tacche" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`;
+}
+function orariHtml() {
+  const o = orariBozza(), t = termo() || {}, dis = solaLettura() ? 'disabled' : '';
+  const p = o.piano, z = o.z[p], nomeP = (PIANI.find(x => x[0] === p) || [, ''])[1], altro = PIANI.find(x => x[0] !== p) || [];
+  const gradi = (campo, nome) => `<div class="soglia"><span>${nome}</span>
+      <button type="button" class="valore" data-orari-gradi="${campo}" aria-label="${nome} ${num(z[campo])} gradi, tocca per scegliere" ${dis}>${isFinite(z[campo]) ? num(z[campo]) + '°' : '—'}</button></div>`;
+  const giorni = RISC_GIORNI.map(([k, nome]) => `
+    <div class="orari-blocco">
+      <div class="orari-titolo"><b>${nome}</b><small>${z[k].length ? 'In Comfort in queste ore, Ridotta nel resto del giorno' : 'Nessuna fascia: tutto il giorno in Ridotta'}</small></div>
+      ${orariBarra(z[k])}
+      ${z[k].map(([a, b], i) => `<div class="fascia">
+        <button type="button" class="valore" data-fascia="${k}:${i}:0" aria-label="Inizio fascia ${i + 1}: ${minHm(a)}" ${dis}>${minHm(a)}</button><span>–</span>
+        <button type="button" class="valore" data-fascia="${k}:${i}:1" aria-label="Fine fascia ${i + 1}: ${minHm(b)}" ${dis}>${minHm(b)}</button>
+        <button type="button" class="fascia-via" data-fascia-via="${k}:${i}" aria-label="Togli la fascia ${minHm(a)}–${minHm(b)}" ${dis}>${ico('x')}</button></div>`).join('')}
+      ${z[k].length < 6 ? `<button type="button" class="btn fascia-nuova" data-fascia-nuova="${k}" ${dis}>Aggiungi fascia</button>` : ''}
+    </div>`).join('');
+  const note = [];
+  if (t.manuale) note.push('Adesso è attiva la gestione manuale: gli orari si salvano, ma lo script non li applica finché non la spegni (Altro → Automazioni).');
+  else if (t.stagione && t.stagione !== 'inverno') note.push('Adesso è primavera-estate: il programma riparte con l’autunno-inverno.');
+  note.push('Valgono quando i termostati sono su Programma. Con Ridotta o Spegni gli orari vengono ignorati.');
+  return `<div class="foglio-orari">
+    <div class="seg" role="group" aria-label="Piano">${PIANI.map(([id, nome]) => `<button type="button" class="${p === id ? 'on' : ''}" data-orari-piano="${id}" aria-pressed="${p === id}">${nome}</button>`).join('')}</div>
+    <div class="orari-blocco">${gradi('comfort', 'Comfort')}${gradi('ridotta', 'Ridotta')}</div>
+    ${giorni}
+    ${altro[0] ? `<button type="button" class="btn" data-orari-copia ${dis}>Usa gli stessi orari per il ${esc(altro[1])}</button>` : ''}
+    ${o.errore ? `<p class="orari-errore" role="alert">${esc(o.errore)}</p>` : ''}
+    <button type="button" class="btn pieno" data-orari-salva ${dis || (!o.cambiato ? 'disabled' : '')}>${o.cambiato ? 'Salva tutti e due i piani' : 'Nessuna modifica'}</button>
+    <p class="auto-nota">${note.map(esc).join(' ')}</p>
+  </div>`;
+}
+function apriOrari() { tic(); S.orari = null; orariBozza(); S.foglioOrari = true; apriFoglio('Orari e temperature', orariHtml()); }
+function ridisegnaOrari() {
+  const corpo = $('#foglio-corpo'); if (!corpo || !$('.foglio-orari', corpo)) return;
+  const dentro = $('.foglio-dentro'), y = dentro ? dentro.scrollTop : 0;
+  corpo.innerHTML = orariHtml();
+  if (dentro) dentro.scrollTop = y;
+}
+function orariCambia(fn) { const o = orariBozza(); fn(o.z[o.piano], o); o.cambiato = true; o.errore = ''; ridisegnaOrari(); }
+async function orariSalva(b) {
+  const o = orariBozza(), t = termo() || {};
+  const ferma = t.cfg && typeof t.cfg.ferma === 'number' ? t.cfg.ferma : null;
+  const params = {};
+  for (const [id, nome] of PIANI) {
+    const z = o.z[id];
+    let e = '';
+    if (!isFinite(z.comfort) || !isFinite(z.ridotta)) e = 'temperature mancanti';
+    else if (z.ridotta > z.comfort) e = 'la Ridotta non può superare il Comfort';
+    else if (isFinite(z.base) && z.comfort > z.base) e = `il Comfort non può superare il massimo (${num(z.base)}°)`;
+    else if (t.regola === 'script' && ferma != null && z.ridotta < ferma) e = `la Ridotta non può stare sotto ${num(ferma)}°`;
+    else for (const [k] of RISC_GIORNI) { const x = fasceErrore(z[k]); if (x) { e = x; break; } }
+    if (e) { o.errore = `${nome}: ${e}.`; o.piano = id; ridisegnaOrari(); return; }
+    Object.assign(params, { ['comfort_' + id]: z.comfort, ['ridotta_' + id]: z.ridotta, ['feriali_' + id]: fasceTesto(z.feriali), ['weekend_' + id]: fasceTesto(z.weekend) });
+  }
+  if (b) b.disabled = true;
+  const r = await comando('set_termostato', params);
+  if (b) b.disabled = false;
+  if (r && r.ok !== false) {
+    if (r.termostato) S.m.termostato = r.termostato;
+    S.orari = null; S.foglioOrari = false;
+    toast('Orari del riscaldamento salvati', 'ok');
+    chiudiFoglio(); disegna(); ricarica(1500);
+  } else if (r) { o.errore = r.error ? `Lo script non li ha accettati: ${r.error}` : 'Lo script non ha salvato gli orari.'; ridisegnaOrari(); }
+}
+
 function apriFoglio(titolo, html) {
   if (titolo !== 'Condizionatore') S.foglioClima = false;
+  if (titolo !== 'Orari e temperature') { S.foglioOrari = false; S.orari = null; }
   let f = $('#foglio');
   if (!f) {
     f = document.createElement('div'); f.id = 'foglio';
@@ -844,6 +952,43 @@ function rotellaGradi(titolo, valore, lim, fatto) {
   for (let v = lim[0]; v <= lim[1] + 1e-9; v += 0.5) valori.push(Math.round(v * 2) / 2);
   apriRotella(titolo, [{ nome: 'Gradi', valori, sel: Math.max(0, valori.indexOf(Number(valore))), testo: v => `${num(v)}°` }], s => fatto(s[0]));
 }
+function orariClick(e) {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset, o = orariBozza();
+  if (d.orariPiano) { tic(); o.piano = d.orariPiano; o.errore = ''; ridisegnaOrari(); return; }
+  if (d.orariGradi) {
+    const k = d.orariGradi, z = o.z[o.piano];
+    rotellaGradi(k === 'comfort' ? 'Comfort' : 'Ridotta', z[k], RISC_LIM[k], v => { if (v !== z[k]) orariCambia(zz => { zz[k] = v; }); });
+    return;
+  }
+  if (d.fascia) {
+    const [k, i, lato] = d.fascia.split(':'), z = o.z[o.piano], f = z[k][+i];
+    const lim = lato === '0' ? ['00:00', '23:45'] : ['00:15', '24:00'];
+    rotellaOra(lato === '0' ? 'Comfort dalle' : 'Comfort fino alle', minHm(f[+lato]), lim, 15, v => {
+      if (!v) return;
+      orariCambia(zz => { zz[k][+i][+lato] = hmMin(v); zz[k].sort((x, y) => x[0] - y[0]); });
+      const x = fasceErrore(o.z[o.piano][k]); if (x) { o.errore = x[0].toUpperCase() + x.slice(1) + '.'; ridisegnaOrari(); }
+    });
+    return;
+  }
+  if (d.fasciaVia) { tic(); const [k, i] = d.fasciaVia.split(':'); orariCambia(z => { z[k].splice(+i, 1); }); return; }
+  if (d.fasciaNuova) {
+    tic(); const k = d.fasciaNuova, f = o.z[o.piano][k];
+    const da = f.length ? f[f.length - 1][1] + 60 : 6 * 60;
+    if (da > 23 * 60) { toast('Dopo l’ultima fascia non c’è più spazio: cambia gli orari di quella.', 'err', 3200); return; }
+    orariCambia(z => { z[k].push([da, Math.min(1440, da + 120)]); });
+    return;
+  }
+  if ('orariCopia' in d) {
+    tic(); const altro = PIANI.find(x => x[0] !== o.piano);
+    const z = o.z[o.piano], dest = o.z[altro[0]];
+    dest.feriali = z.feriali.map(x => [...x]); dest.weekend = z.weekend.map(x => [...x]);
+    o.cambiato = true; o.errore = ''; ridisegnaOrari();
+    toast(`Orari copiati sul ${altro[1]} (le temperature restano le sue)`, 'ok');
+    return;
+  }
+  if ('orariSalva' in d) { tic(); orariSalva(b); }
+}
 /* Quale rotella aprire per il valore toccato */
 function rotellaPer(campo) {
   const k = S.m && S.m.clima; if (!k) return;
@@ -929,7 +1074,7 @@ function chiediConferma(ev) {
 function rispondiConferma(si) { const r = _conferma; _conferma = null; if (r) { chiudiFoglio(); r(si); } }
 
 function chiudiFoglio() {
-  S.foglioClima = false;
+  S.foglioClima = false; S.foglioOrari = false; S.orari = null;
   setTimeout(disegnaAvvisi, 0);            // es. la domanda della sveglia chiusa senza rispondere resta come riga in alto
   if (_conferma) { const r = _conferma; _conferma = null; r(false); }
   const f = $('#foglio'); if (!f || f.hidden) return;
@@ -1138,6 +1283,8 @@ function vistaImp() {
 document.addEventListener('click', async e => {
   if (e.target.closest('[data-meteo]')) { apriMeteo(); return; }
   if (e.target.closest('[data-apri-clima]')) { apriClima(); return; }
+  if (e.target.closest('[data-apri-orari]')) { apriOrari(); return; }
+  if (S.foglioOrari && e.target.closest('.foglio-orari')) { orariClick(e); return; }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if ('chiudiFoglio' in d) { chiudiFoglio(); return; }

@@ -621,3 +621,25 @@ a.prev-giorno:focus-visible { outline: 2px solid currentColor; outline-offset: 2
   .seg button { padding: 0 8px; font-size: 12px; }
   .capo h2 { overflow-wrap: anywhere; }
 }
+
+/* Orari e temperature del riscaldamento */
+.collegamento.orari-apri { width: 100%; margin-top: 12px; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.collegamento.orari-apri small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foglio-orari { display: grid; gap: 12px; }
+.foglio-orari > .seg { justify-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
+.orari-blocco { display: grid; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--well); }
+.orari-blocco button.valore { background: rgba(127, 127, 127, .18); }
+.orari-titolo b { display: block; font-size: 15px; font-weight: 600; }
+.orari-titolo small { display: block; font-size: 12px; font-weight: 500; opacity: .75; }
+.orari-barra { position: relative; height: 10px; border-radius: 999px; background: rgba(127, 127, 127, .22); overflow: hidden; }
+.orari-barra i { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #f1b24a, #f39436); }
+.orari-tacche { display: flex; justify-content: space-between; margin-top: -6px; font-size: 10.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fascia { display: flex; align-items: center; gap: 8px; }
+.fascia > span { opacity: .6; }
+.fascia button.valore { flex: 1; }
+.fascia-via { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .6; cursor: pointer; }
+.fascia-via svg { width: 15px; height: 15px; }
+.fascia-via:disabled { opacity: .25; cursor: default; }
+.fascia-nuova { justify-self: start; height: 36px; font-size: 13.5px; }
+.orari-errore { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(230, 90, 70, .16); color: var(--rosso); font-size: 13px; font-weight: 600; }
+.foglio-orari .btn.pieno:disabled { opacity: .45; }
