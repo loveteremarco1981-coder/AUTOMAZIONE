@@ -754,6 +754,7 @@ function orariRiassunto(c) {
   if (!c || c.comfort == null) return 'Fasce Comfort e Ridotta';
   return `Comfort ${num(c.comfort)}° · Ridotta ${num(c.ridotta)}°${f.length ? ` · feriali ${f.map(([a, b]) => `${minHm(a)}–${minHm(b)}`).join(', ')}` : ''}`;
 }
+function durataMin(x) { x = Number(x) || 0; const h = Math.floor(x / 60), m = x % 60; return h && m ? `${h} h ${m} min` : h ? (h === 1 ? '1 ora' : `${h} ore`) : `${m} min`; }
 function orariBozza() {
   if (S.orari) return S.orari;
   const t = termo() || { zone: {} };
@@ -762,7 +763,8 @@ function orariBozza() {
     const c = (t.zone[id] || {}).cfg || {};
     z[id] = { comfort: Number(c.comfort), ridotta: Number(c.ridotta), base: Number(c.base), feriali: fasceLeggi(c.feriali), weekend: fasceLeggi(c.weekend) };
   });
-  S.orari = { piano: S.piano || 'giorno', z, cambiato: false, errore: '' };
+  S.orari = { piano: S.piano || 'giorno', z, cambiato: false, errore: '',
+              slim: t.progr === 'slim', slimMin: Number(t.slimMin) || 60 };
   return S.orari;
 }
 function orariBarra(f) {
@@ -792,6 +794,12 @@ function orariHtml() {
     <div class="seg" role="group" aria-label="Piano">${PIANI.map(([id, nome]) => `<button type="button" class="${p === id ? 'on' : ''}" data-orari-piano="${id}" aria-pressed="${p === id}">${nome}</button>`).join('')}</div>
     <div class="orari-blocco">${gradi('comfort', 'Comfort')}${gradi('ridotta', 'Ridotta')}</div>
     ${giorni}
+    <div class="orari-blocco">
+      <div class="auto-riga"><div><b>Comfort che finisce prima</b><small>${o.slim ? `Ogni fascia parte all’ora di sempre e passa in Ridotta ${esc(durataMin(o.slimMin))} prima della fine` : 'Spento: il Comfort dura tutta la fascia'}</small></div>
+        <label class="inter"><input type="checkbox" data-orari-slim ${o.slim ? 'checked' : ''} ${dis} aria-label="Comfort che finisce prima"><span></span></label></div>
+      ${o.slim ? `<div class="soglia"><span>Quanto prima</span><button type="button" class="valore" data-orari-slimmin aria-label="${esc(durataMin(o.slimMin))} prima, tocca per scegliere" ${dis}>${esc(durataMin(o.slimMin))}</button></div>` : ''}
+      <small class="orari-piccola">Vale per tutti e due i piani.</small>
+    </div>
     ${altro[0] ? `<button type="button" class="btn" data-orari-copia ${dis}>Usa gli stessi orari per il ${esc(altro[1])}</button>` : ''}
     ${o.errore ? `<p class="orari-errore" role="alert">${esc(o.errore)}</p>` : ''}
     <button type="button" class="btn pieno" data-orari-salva ${dis || (!o.cambiato ? 'disabled' : '')}>${o.cambiato ? 'Salva tutti e due i piani' : 'Nessuna modifica'}</button>
@@ -821,6 +829,8 @@ async function orariSalva(b) {
     if (e) { o.errore = `${nome}: ${e}.`; o.piano = id; ridisegnaOrari(); return; }
     Object.assign(params, { ['comfort_' + id]: z.comfort, ['ridotta_' + id]: z.ridotta, ['feriali_' + id]: fasceTesto(z.feriali), ['weekend_' + id]: fasceTesto(z.weekend) });
   }
+  params.progr = o.slim ? 'slim' : 'fasce';
+  params.slimMin = o.slimMin;
   if (b) b.disabled = true;
   const r = await comando('set_termostato', params);
   if (b) b.disabled = false;
@@ -969,6 +979,12 @@ function orariClick(e) {
       orariCambia(zz => { zz[k][+i][+lato] = hmMin(v); zz[k].sort((x, y) => x[0] - y[0]); });
       const x = fasceErrore(o.z[o.piano][k]); if (x) { o.errore = x[0].toUpperCase() + x.slice(1) + '.'; ridisegnaOrari(); }
     });
+    return;
+  }
+  if ('orariSlimmin' in d) {
+    const valori = []; for (let x = 15; x <= 240; x += 15) valori.push(x);
+    apriRotella('Comfort che finisce prima', [{ nome: 'Minuti', valori, sel: Math.max(0, valori.indexOf(o.slimMin)), testo: durataMin }],
+      sc => { if (sc[0] !== o.slimMin) { o.slimMin = sc[0]; o.cambiato = true; o.errore = ''; ridisegnaOrari(); } });
     return;
   }
   if (d.fasciaVia) { tic(); const [k, i] = d.fasciaVia.split(':'); orariCambia(z => { z[k].splice(+i, 1); }); return; }
@@ -1419,6 +1435,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.id === 'imp-io') { el.value ? mem.set('ui_io', el.value) : mem.del('ui_io'); toast('Salvato', 'ok', 1400); return; }
+  if ('orariSlim' in el.dataset) { tic(); const o = orariBozza(); o.slim = el.checked; o.cambiato = true; o.errore = ''; ridisegnaOrari(); return; }
 
   if (el.dataset.cam) {
     const on = el.checked, ev = `ezviz_${el.dataset.cam === 'int' ? 'interne' : 'esterne'}_${on ? 'on' : 'off'}`;
